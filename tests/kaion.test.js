@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseYouTube } from '../src/features/import/links.js';
 import { fromName, readTags } from '../src/features/import/tags.js';
 import { relief, levels, vivid } from '../src/features/import/analyse.js';
-import { parseLyrics } from '../src/features/player/lyrics.js';
+import { readLyrics, writeLyrics, isTimed, lineAt, mark, guessLanguage, toTranslate, align, translateOnline } from '../src/features/lyrics/text.js';
 import { clock, length, plain } from '../src/shared/format.js';
 
 const ID = 'dQw4w9WgXcQ';
@@ -45,9 +45,42 @@ test('relief du son', () => {
   assert.equal(vivid([200, 10, 10, 255, 200, 10, 10, 255]), '#c80a0a');
 });
 
-test('paroles minutées', () => {
-  assert.equal(parseLyrics('Sans repère\nDu tout'), null);
-  assert.deepEqual(parseLyrics('[00:10.50]Deux\n[00:01]Un\n[ar:X]'), [{ at: 1, words: 'Un' }, { at: 10.5, words: 'Deux' }]);
+test('paroles : minutage, sections, aller-retour', () => {
+  assert.equal(isTimed(readLyrics('Sans repère\nDu tout')), false);
+  const lines = readLyrics('[ar:X]\n[00:10.50]Deux\n[00:01.00]Un');
+  assert.deepEqual(lines.map((l) => [l.at, l.words]), [[1, 'Un'], [10.5, 'Deux']]);
+  assert.equal(writeLyrics(lines), '[00:01.00]Un\n[00:10.50]Deux');
+  assert.deepEqual([0, 1, 9, 11].map((t) => lineAt(lines, t)), [-1, 0, 0, 1]);
+  assert.deepEqual(readLyrics('[Chorus]\nLa la').map((l) => l.section), [true, false]);
+  // Le minutage ne change pas l'empreinte : la traduction reste valable.
+  assert.equal(mark(readLyrics('Un\nDeux')), mark(lines));
+});
+
+test('langue des paroles', () => {
+  assert.equal(guessLanguage('La neige tombe sur le fleuve et je ne dors pas'), 'fr');
+  assert.equal(guessLanguage('The snow falls on the river and I am not asleep'), 'en');
+  assert.equal(guessLanguage('赤い花の唄'), 'ja');
+  assert.equal(guessLanguage('Тёмная ночь, только пули свистят по степи'), 'ru');
+  assert.equal(guessLanguage('Ich bin nicht allein in der Nacht'), 'de');
+});
+
+test('traduction : paquets, refrains, lignes en face', async () => {
+  const lines = readLyrics(`[Verse]\n${Array.from({ length: 30 }, (_, i) => `line number ${i} of the song`).join('\n')}\n\nline number 0 of the song`);
+  const asked = [];
+  const pairs = await translateOnline(toTranslate(lines), 'en', 'fr', async (url) => {
+    const q = new URL(url).searchParams.get('q');
+    asked.push(q);
+    // Un paquet revient mal découpé : il doit être redemandé ligne par ligne.
+    const text = asked.length === 2 ? 'tout collé' : q.split('\n').map((x) => `FR ${x}`).join('\n');
+    return Response.json({ responseStatus: 200, responseData: { translatedText: text } });
+  });
+  assert.ok(asked.every((q) => new TextEncoder().encode(q).length <= 480));
+  const rows = align(lines, pairs).split('\n');
+  assert.equal(rows.length, lines.length);
+  assert.equal(rows[0], '');
+  assert.equal(rows[1], 'FR line number 0 of the song');
+  assert.equal(rows.at(-1), rows[1]);
+  await assert.rejects(translateOnline(['x'], 'en', 'fr', async () => Response.json({ responseStatus: 429, quotaFinished: true })), /quota/);
 });
 
 test('durées et recherche', () => {

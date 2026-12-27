@@ -1,5 +1,6 @@
 // Internet Archive : enregistrements publiés avec une licence libre.
 import { reach, importLink } from './importer';
+import { L } from '../../shared/lang';
 
 const one = (x) => (Array.isArray(x) ? x[0] : x) || '';
 
@@ -17,9 +18,9 @@ export async function searchArchive(words) {
 }
 
 export function licenseName(url) {
-  if (/publicdomain|\/zero\//.test(url)) return 'Domaine public';
+  if (/publicdomain|\/zero\//.test(url)) return L('Public domain', 'Domaine public');
   const m = url.match(/creativecommons\.org\/licenses\/([a-z-]+)/);
-  return m ? `CC ${m[1].toUpperCase()}` : 'Licence sur la page';
+  return m ? `CC ${m[1].toUpperCase()}` : L('See the page for its licence', 'Licence sur la page');
 }
 
 const seconds = (l) => (l ? String(l).split(':').reduce((a, x) => a * 60 + Number(x), 0) : null);

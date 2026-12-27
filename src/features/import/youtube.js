@@ -1,9 +1,10 @@
 // YouTube passe par son lecteur officiel : le lien entre dans les playlists,
 // la vidéo reste visible pendant l'écoute et rien n'est téléchargé.
-import { addTrack, getState, track, editTrack } from '../library/store';
+import { addTrack, getState, track, editTrack, isOwner } from '../library/store';
 import { reach } from './importer';
+import { L } from '../../shared/lang';
 
-export const PLACEHOLDER = 'Vidéo YouTube';
+export const PLACEHOLDER = 'YouTube video';
 
 export async function videoInfo(id) {
   const page = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
@@ -23,7 +24,7 @@ export async function addVideo(id) {
 
 export function learn(id, { title, author, duration }) {
   const t = track(id);
-  if (!t) return;
+  if (!t || !isOwner()) return;
   const patch = {};
   if (t.title === PLACEHOLDER && title) { patch.title = title; patch.artist = t.artist || (author || '').replace(/ - Topic$/, ''); }
   if (duration && Math.abs((t.duration || 0) - duration) > 2) patch.duration = duration;
@@ -37,7 +38,7 @@ export function loadApi() {
     window.onYouTubeIframeAPIReady = () => resolve(window.YT);
     const s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => { api = null; s.remove(); reject(new Error('YouTube est injoignable.')); };
+    s.onerror = () => { api = null; s.remove(); reject(new Error(L('YouTube can’t be reached.', 'YouTube est injoignable.'))); };
     document.head.append(s);
   });
   return api;
@@ -51,7 +52,7 @@ export async function playlistVideos(list, box) {
   return new Promise((resolve, reject) => {
     let player;
     const end = (fn, v) => { clearTimeout(limit); player?.destroy(); fn(v); };
-    const limit = setTimeout(() => end(reject, new Error('Playlist introuvable, ou privée.')), 15000);
+    const limit = setTimeout(() => end(reject, new Error(L('Playlist not found, or private.', 'Playlist introuvable, ou privée.'))), 15000);
     const check = () => { const ids = player.getPlaylist?.(); if (ids?.length) end(resolve, [...new Set(ids)]); };
     player = new YT.Player(spot, {
       width: 320, height: 200, playerVars: { listType: 'playlist', list, playsinline: 1, origin: location.origin },

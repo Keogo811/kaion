@@ -1,8 +1,8 @@
 {
   "name": "Kaion",
   "short_name": "Kaion",
-  "description": "Mon lecteur de musique",
-  "lang": "fr",
+  "description": "Songs by Keogo",
+  "lang": "en",
   "id": "/",
   "start_url": "/",
   "scope": "/",

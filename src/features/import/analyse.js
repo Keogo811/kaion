@@ -1,4 +1,6 @@
 // Écoute le fichier une fois à l'import : sa durée et son relief dessinent sa fleur.
+import { L } from '../../shared/lang.js';
+
 const RATE = 8000;
 const PER_SECOND = 8;
 const MAX_POINTS = 4800; // 10 minutes ; au-delà, le relief est étiré
@@ -36,7 +38,7 @@ export function durationOf(blob) {
     const end = (fn, v) => { URL.revokeObjectURL(url); fn(v); };
     a.preload = 'metadata';
     a.onloadedmetadata = () => end(resolve, Number.isFinite(a.duration) ? a.duration : null);
-    a.onerror = () => end(reject, new Error('Ce fichier n’est pas une musique lisible ici.'));
+    a.onerror = () => end(reject, new Error(L('This browser can’t read this file.', 'Ce navigateur ne sait pas lire ce fichier.')));
     a.src = url;
   });
 }

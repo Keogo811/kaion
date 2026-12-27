@@ -1,8 +1,22 @@
 // L'état de Kaion : la bibliothèque vit d'abord sur l'appareil, puis se synchronise.
 import { useSyncExternalStore } from 'react';
+import { L } from '../../shared/lang';
 import * as idb from '../../shared/idb';
+import { publicCatalogue } from '../../shared/api';
+
+/* ---------- qui regarde ? ----------
+   'visitor' : lecture seule, morceaux publiés.
+   'online'  : le propriétaire, connecté.
+   'device'  : le propriétaire, sur cet appareil seulement (stockage en ligne pas encore branché).
+   Ce réglage ne protège rien : c'est le serveur qui refuse ce qui n'est pas permis. */
+const readMode = () => {
+  if (new URLSearchParams(location.search).has('visitor')) return 'visitor';
+  try { const m = localStorage.getItem('kaion.owner'); return m === 'online' || m === 'device' ? m : 'visitor'; } catch { return 'visitor'; }
+};
 
 let state = {
+  mode: readMode(),
+  failed: false,
   ready: false,
   tracks: [],
   playlists: [],
@@ -36,7 +50,22 @@ export function toast(text, action) {
 
 const byDate = (a, b) => (a.created_at < b.created_at ? 1 : -1);
 
+export const isOwner = () => state.mode !== 'visitor';
+export const useOwner = () => useStore((s) => s.mode !== 'visitor');
+export async function setMode(mode) {
+  try { if (mode === 'visitor') localStorage.removeItem('kaion.owner'); else localStorage.setItem('kaion.owner', mode); } catch { /* le temps de la visite */ }
+  set({ mode, ready: false, failed: false });
+  await load();
+}
+
 export async function load() {
+  if (state.mode === 'visitor') {
+    try {
+      const { tracks, playlists } = await publicCatalogue();
+      set({ ready: true, failed: false, tracks: tracks.sort(byDate), playlists: playlists.sort(byDate).reverse(), onDevice: new Set() });
+    } catch { set({ ready: true, failed: true, tracks: [], playlists: [] }); }
+    return;
+  }
   const [tracks, playlists, files] = await Promise.all([idb.all('tracks'), idb.all('playlists'), idb.keys('audio')]);
   set({
     ready: true,
@@ -61,22 +90,25 @@ export async function store(table, row) {
 }
 
 /** Modifie une fiche et la marque « à envoyer ». */
-async function edit(table, id, patch) {
+async function edit(table, id, patch, quiet) {
+  if (!isOwner()) return;
   const row = state[table].find((r) => r.id === id);
   if (!row) return;
   const at = new Date(Math.max(Date.now(), Date.parse(row.updated_at) + 1)).toISOString();
-  await store(table, { ...row, ...patch, updated_at: at, dirty: true });
-  announce();
+  await store(table, { ...row, ...patch, updated_at: at, dirty: true, quiet: quiet && (row.quiet || !row.dirty) });
+  if (!quiet) announce();
 }
 export const editTrack = (id, patch) => edit('tracks', id, patch);
+/** Note une écoute sans déclencher d'envoi : elle partira avec la prochaine vraie modification. */
+export const noteTrack = (id, patch) => edit('tracks', id, patch, true);
 export const editPlaylist = (id, patch) => edit('playlists', id, patch);
 
 export async function addTrack(data, audio, cover) {
   const now = new Date().toISOString();
   const row = {
-    id: crypto.randomUUID(), title: 'Sans titre', artist: '', album: '', source: 'file', youtube_id: null,
+    id: crypto.randomUUID(), title: L('Untitled', 'Sans titre'), artist: '', album: '', source: 'file', youtube_id: null,
     audio_path: null, cover_path: null, mime: null, size: null, duration: null, color: null, peaks: null,
-    lyrics: '', tags: [], favorite: false, origin: null, plays: 0, played_at: null, created_at: now, updated_at: now, deleted: false,
+    lyrics: '', language: null, translations: {}, tags: [], favorite: false, published: false, origin: null, plays: 0, played_at: null, created_at: now, updated_at: now, deleted: false,
     ...data, dirty: true,
   };
   if (audio) {
@@ -102,7 +134,7 @@ export async function deleteTrack(id) {
 
 export async function addPlaylist(name, track_ids = []) {
   const now = new Date().toISOString();
-  const row = { id: crypto.randomUUID(), name, track_ids, created_at: now, updated_at: now, deleted: false, dirty: true };
+  const row = { id: crypto.randomUUID(), name, track_ids, published: false, created_at: now, updated_at: now, deleted: false, dirty: true };
   await store('playlists', row);
   announce();
   return row;
@@ -130,7 +162,7 @@ export const available = (t, online = navigator.onLine) =>
   Boolean(t) && (t.source === 'youtube' ? online : state.onDevice.has(t.id) || Boolean(t.audio_path && online));
 
 /* ---------- réglages de cet appareil ---------- */
-const PREFS = { theme: 'auto', keepPlayed: true };
+const PREFS = { theme: 'auto', keepPlayed: true, translate: false };
 let prefs = PREFS;
 try { prefs = { ...PREFS, ...JSON.parse(localStorage.getItem('kaion.prefs')) }; } catch { /* réglages par défaut */ }
 state.prefs = prefs;

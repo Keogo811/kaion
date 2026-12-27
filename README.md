@@ -1,13 +1,21 @@
 # Kaion
 
-Mon lecteur de musique personnel, sans pub, sur PC et téléphone. Chaque morceau y a sa fleur : un lycoris dont chaque étamine est un instant de la musique.
+https://kaion-mauve.vercel.app
+
+Le site où je présente mes chansons, et mon lecteur de musique personnel sur PC et téléphone. Chaque morceau y a sa fleur : un lycoris dont chaque étamine est un instant de la musique.
+
+## Deux visages
+
+- **Visiteur** : écoute les chansons publiées, lit les paroles qui suivent la voix, les traduit, partage un lien. Il ne peut rien modifier.
+- **Propriétaire** (lien « Owner », mot de passe) : bibliothèque complète, imports, playlists, paroles, publication. Un morceau est privé tant qu'il n'est pas publié.
+
+Le site est en anglais, avec le français au choix.
 
 ## Ce qu'il fait
 
 - **Ajouter** : fichiers ou dossiers (MP3, M4A, FLAC, OGG, WAV), liens audio directs, enregistrements libres d'Internet Archive, vidéos et playlists YouTube (lecteur officiel).
-- **Ranger** : playlists, favoris, artistes, étiquettes, recherche, tri, sélection multiple.
-- **Écouter** : file d'attente, mélange, boucle, minuterie de veille, paroles qui suivent la musique, écran verrouillé et touches multimédia.
-- **Partout** : la même bibliothèque sur chaque appareil, et les morceaux gardés sur l'appareil s'écoutent sans internet.
+- **Écouter** : file d'attente, mélange, boucle, minuterie de veille, écran verrouillé, écoute sans internet des morceaux gardés sur l'appareil.
+- **Paroles** : lues dans le fichier ou collées, puis calées sur la voix en appuyant sur Espace à chaque ligne. La traduction est faite une fois, gardée, et peut être corrigée.
 
 ## Lancer
 
@@ -16,37 +24,37 @@ npm install
 npm run dev
 ```
 
-`npm test` lance les tests, `npm run lint` vérifie le code, `npm run build` prépare la version en ligne.
+`npm test` lance les tests, `npm run lint` vérifie le code. `npm run dev` ne lance pas les fonctions du serveur : pour les essayer en local, utiliser `vercel dev`.
+
+## Brancher le stockage en ligne
+
+1. Vercel, projet Kaion, **Storage** : créer un stockage **Blob** en accès **Private**, relié au projet.
+2. **Settings, Environment Variables** : ajouter `KAION_PASSWORD`, 12 caractères au moins, utilisé nulle part ailleurs.
+3. **Deployments** : redéployer la dernière version, puis se connecter par le lien « Owner ».
+
+Ne jamais donner à un secret un nom qui commence par `VITE_` : Vite copie ces valeurs dans le code envoyé à tous les visiteurs.
 
 ## Comment c'est fait
 
-React et Vite, aucune autre bibliothèque. Tout vit d'abord sur l'appareil (IndexedDB), puis se synchronise avec Supabase. En cas de désaccord entre deux appareils, la modification la plus récente gagne.
+React et Vite pour le site, fonctions Vercel et Vercel Blob pour le reste.
 
 | Dossier | Rôle |
 |---|---|
+| `src/features/public` | accueil des visiteurs, page d'une chanson |
+| `src/features/owner` | connexion, réglages |
 | `src/features/library` | bibliothèque, playlists, fiches |
-| `src/features/import` | fichiers, liens, archives, YouTube, lecture des étiquettes |
-| `src/features/player` | moteur de lecture, écran du lecteur, fleur |
-| `src/features/sync` | connexion, synchronisation, réglages |
-| `src/shared` | stockage, dialogue avec la base, petits outils |
-| `supabase` | tables, règles d'accès, aide à l'import |
-| `public/sw.js` | ouverture de l'application sans internet |
+| `src/features/lyrics` | suivi, calage et traduction des paroles |
+| `src/features/import` | fichiers, liens, archives, YouTube |
+| `src/features/player` | moteur de lecture, fleur |
+| `src/features/sync` | accord entre l'appareil et le catalogue en ligne |
+| `api`, `server` | accès, catalogue, fichiers, traduction |
 
-## Brancher la base en ligne
-
-Sans elle, Kaion fonctionne, mais chaque appareil garde sa propre bibliothèque.
-
-1. Créer un projet Supabase et y appliquer `supabase/migrations/20261227000000_kaion.sql`.
-2. Dans Supabase, Authentication, Users : créer son compte (case « Auto Confirm User » cochée).
-3. Appliquer ensuite `supabase/migrations/20261227000001_compte_unique.sql` : plus personne d'autre ne peut s'inscrire.
-4. Déployer la fonction `supabase/functions/importer`.
-5. Renseigner `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` dans Vercel, puis redéployer.
-
-Ces deux valeurs sont publiques par nature : ce sont les règles d'accès qui protègent les données. Ne jamais mettre dans une variable `VITE_` une clé secrète ou l'adresse d'une base, elles finiraient dans le navigateur de n'importe qui.
+Le serveur vérifie chaque modification : masquer un bouton ne protège rien. Le catalogue tient dans un fichier privé, `catalogue.json`, avec une copie de secours par jour de la semaine (`secours/`). Un morceau retiré du site cesse d'être servi en 20 secondes environ ; un lien d'écoute déjà ouvert peut durer jusqu'à 6 heures.
 
 ## Limites connues
 
-- Plan gratuit Supabase : 1 Go de fichiers, 50 Mo par fichier, mise en pause après une semaine sans activité (les morceaux gardés sur l'appareil restent lisibles).
+- Offre gratuite de Vercel : 1 Go de fichiers et 10 Go d'écoute par mois.
 - YouTube : internet obligatoire, vidéo visible pendant l'écoute, publicités possibles.
+- La traduction automatique gratuite (MyMemory) a une limite par jour. Une chanson déjà traduite n'y touche plus.
 
 Polices IM Fell et Gelasio, sous licence OFL (`public/polices`).

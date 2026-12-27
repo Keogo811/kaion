@@ -1,6 +1,8 @@
 // Liste que l'on range en tirant la poignée (doigt, souris) ou avec les flèches du clavier.
 import { useRef, useState } from 'react';
 import Icon from './Icon';
+import { L } from './lang';
+import { scroller } from './scroller';
 
 export default function Sortable({ items, keyOf, onMove, children, className }) {
   const list = useRef(null);
@@ -40,7 +42,7 @@ export default function Sortable({ items, keyOf, onMove, children, className }) 
       {items.map((item, i) => (
         <li key={keyOf(item, i)} style={shift(i)} className={drag?.from === i ? 'tire' : undefined}>
           {children(item, i, (
-            <button type="button" className="ico poignee" aria-label="Déplacer (flèches haut et bas)"
+            <button type="button" className="ico poignee" aria-label={L('Move (up and down arrows)', 'Déplacer (flèches haut et bas)')}
               onPointerDown={(e) => begin(e, i)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)}
               onKeyDown={(e) => {
                 const d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -56,8 +58,4 @@ export default function Sortable({ items, keyOf, onMove, children, className }) 
       ))}
     </ol>
   );
-}
-function scroller(el) {
-  for (let n = el?.parentElement; n; n = n.parentElement) if (/(auto|scroll)/.test(getComputedStyle(n).overflowY)) return n;
-  return document.scrollingElement;
 }

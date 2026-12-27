@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { L, getLang } from '../../shared/lang';
 import Icon from '../../shared/Icon';
 import Sortable from '../../shared/Sortable';
 import { clock } from '../../shared/format';
-import { useStore, editTrack, getState } from '../library/store';
+import { useStore, useOwner, editTrack, getState } from '../library/store';
+import Lyrics from '../lyrics/Lyrics';
+import { share } from '../public/share';
 import { useCover } from '../library/covers';
 import { Vignette } from '../library/TrackRow';
 import { usePlayer, toggle, step, seek, toggleShuffle, cycleRepeat, setVolume, jump, unqueue, moveQueue, sleep } from './engine';
-import { parseLyrics } from './lyrics';
 import Fleur from './Fleur';
 
 const useCurrent = () => {
@@ -20,25 +22,11 @@ function Progress({ title }) {
   return (
     <div className="temps">
       <time>{clock(time)}</time>
-      <input type="range" min="0" max={Math.floor(duration) || 1} value={time} aria-label={`Position dans ${title}`} aria-valuetext={`${clock(time)} sur ${clock(duration)}`}
+      <input type="range" min="0" max={Math.floor(duration) || 1} value={time} aria-label={L(`Position in ${title}`, `Position dans ${title}`)} aria-valuetext={L(`${clock(time)} of ${clock(duration)}`, `${clock(time)} sur ${clock(duration)}`)}
         style={{ '--fait': `${duration ? (time / duration) * 100 : 0}%` }} onChange={(e) => seek(Number(e.target.value))} />
       <time>{clock(duration)}</time>
     </div>
   );
-}
-
-function Lyrics({ track }) {
-  const lines = useMemo(() => parseLyrics(track.lyrics), [track.lyrics]);
-  const now = usePlayer((p) => (lines ? lines.findLastIndex((l) => l.at <= p.time + 0.2) : -1));
-  const list = useRef(null);
-  useEffect(() => {
-    const box = list.current?.parentElement;
-    const el = list.current?.children[now];
-    if (el) box.scrollTo({ top: el.offsetTop - box.clientHeight / 2, behavior: 'smooth' });
-  }, [now]);
-  if (!track.lyrics) return <p className="aide">Pas de paroles. Ajoute-les depuis la fiche du morceau.</p>;
-  if (!lines) return <p className="paroles">{track.lyrics}</p>;
-  return <ol className="paroles suivies" ref={list}>{lines.map((l, i) => <li key={i} className={i === now ? 'la' : undefined}><button type="button" onClick={() => seek(l.at)}>{l.words || '…'}</button></li>)}</ol>;
 }
 
 function Queue() {
@@ -57,7 +45,7 @@ function Queue() {
           <div className={`rang${i === 0 ? ' la' : ''}`}>
             {handle}
             <button type="button" className="nom" onClick={() => jump(i + start)}><Vignette track={t} /><span className="noms"><b>{t.title}</b><i>{t.artist}</i></span></button>
-            {i > 0 && <button type="button" className="ico" aria-label={`Retirer ${t.title} de la file`} onClick={() => unqueue(i + start)}><Icon name="close" /></button>}
+            {i > 0 && <button type="button" className="ico" aria-label={L(`Remove ${t.title} from the queue`, `Retirer ${t.title} de la file`)} onClick={() => unqueue(i + start)}><Icon name="close" /></button>}
           </div>
         );
       }}
@@ -70,17 +58,18 @@ function Sleep() {
   const end = usePlayer((p) => p.sleepEnd);
   return (
     <div className="veille">
-      <p>{end ? 'La musique s’arrêtera à la fin de ce morceau.' : at ? `La musique s’arrêtera à ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` : 'Arrêter la musique dans…'}</p>
+      <p>{end ? L('The music will stop at the end of this song.', 'La musique s’arrêtera à la fin de ce morceau.') : at ? L('The music will stop at ', 'La musique s’arrêtera à ') + new Date(at).toLocaleTimeString(getLang() === 'fr' ? 'fr-FR' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : L('Stop the music in…', 'Arrêter la musique dans…')}</p>
       <div>{[15, 30, 45, 60, 90].map((m) => <button type="button" className="creux" key={m} onClick={() => sleep(m)}>{m} min</button>)}
-        <button type="button" className="creux" onClick={() => sleep('end')}>Fin du morceau</button>
-        {(at || end) && <button type="button" className="creux" onClick={() => sleep(null)}>Annuler</button>}</div>
+        <button type="button" className="creux" onClick={() => sleep('end')}>{L('End of the song', 'Fin du morceau')}</button>
+        {(at || end) && <button type="button" className="creux" onClick={() => sleep(null)}>{L('Cancel', 'Annuler')}</button>}</div>
     </div>
   );
 }
 
-const REPEAT = { off: 'Répétition désactivée', all: 'Toute la liste en boucle', one: 'Ce morceau en boucle' };
+const REPEAT = { off: ['Repeat off', 'Répétition désactivée'], all: ['Repeating the list', 'Toute la liste en boucle'], one: ['Repeating this song', 'Ce morceau en boucle'] };
 
 export function Panel({ open, onClose }) {
+  const owner = useOwner();
   const track = useCurrent();
   const cover = useCover(track);
   const playing = usePlayer((p) => p.playing);
@@ -95,32 +84,33 @@ export function Panel({ open, onClose }) {
   const pull = useRef(null);
   const yt = track?.source === 'youtube';
   return (
-    <aside className={`ecoute${open ? ' ouverte' : ''}${tab ? ' avec' : ''}${yt ? ' video' : ''}`} style={{ '--pochette': track?.color || undefined }} aria-label="Lecture en cours">
+    <aside className={`ecoute${open ? ' ouverte' : ''}${tab ? ' avec' : ''}${yt ? ' video' : ''}`} style={{ '--pochette': track?.color || undefined }} aria-label={L('Now playing', 'Lecture en cours')}>
       <header onPointerDown={(e) => { pull.current = e.clientY; }} onPointerUp={(e) => { if (pull.current !== null && e.clientY - pull.current > 50) onClose(); pull.current = null; }}>
-        <button type="button" className="ico fermer" aria-label="Réduire le lecteur" onClick={onClose}><Icon name="down" /></button>
+        <button type="button" className="ico fermer" aria-label={L('Close the player', 'Réduire le lecteur')} onClick={onClose}><Icon name="down" /></button>
         <p>{track ? from : ''}</p>
       </header>
       {!track ? (
-        <div className="attente"><Fleur track={{ id: 'kaion', title: 'K' }} interactive={false} /><p>Choisis un morceau, sa fleur s’ouvrira ici.</p></div>
+        <div className="attente"><Fleur track={{ id: 'kaion', title: 'K' }} interactive={false} /><p>{L('Pick a song and its flower will open here.', 'Choisis un morceau, sa fleur s’ouvrira ici.')}</p></div>
       ) : (
         <>
           <div className="scene">{yt ? <div className="ecran" data-youtube="" /> : <Fleur track={track} cover={cover} />}</div>
           <div className="titre">
-            <div><h2>{track.title}</h2><p>{track.artist || (yt ? 'YouTube' : 'Artiste inconnu')}</p></div>
-            <button type="button" className={`ico coeurs${track.favorite ? ' oui' : ''}`} aria-pressed={track.favorite} aria-label="Favori" onClick={() => editTrack(track.id, { favorite: !track.favorite })}><Icon name="heart" fill={track.favorite} /></button>
+            <div><h2>{track.title}</h2><p>{track.artist || (yt ? 'YouTube' : (owner ? L('Unknown artist', 'Artiste inconnu') : '\u00a0'))}</p></div>
+            {owner ? <button type="button" className={`ico coeurs${track.favorite ? ' oui' : ''}`} aria-pressed={track.favorite} aria-label={L('Favourite', 'Favori')} onClick={() => editTrack(track.id, { favorite: !track.favorite })}><Icon name="heart" fill={track.favorite} /></button>
+              : <button type="button" className="ico" aria-label={L('Share this song', 'Partager ce morceau')} onClick={() => share(track)}><Icon name="share" /></button>}
           </div>
           <Progress title={track.title} />
           <div className="commandes">
-            <button type="button" className="ico" aria-pressed={shuffle} aria-label="Lecture mélangée" onClick={toggleShuffle}><Icon name="shuffle" /></button>
-            <button type="button" className="ico" aria-label="Précédent" onClick={() => step(-1)}><Icon name="prev" /></button>
-            <button type="button" className={`grand${waiting ? ' charge' : ''}`} aria-label={playing ? 'Pause' : 'Lecture'} onClick={toggle}><Icon name={playing ? 'pause' : 'play'} /></button>
-            <button type="button" className="ico" aria-label="Suivant" onClick={() => step(1)}><Icon name="next" /></button>
-            <button type="button" className="ico" aria-pressed={repeat !== 'off'} aria-label={REPEAT[repeat]} title={REPEAT[repeat]} onClick={cycleRepeat}><Icon name="repeat" />{repeat === 'one' && <sup>1</sup>}</button>
+            <button type="button" className="ico" aria-pressed={shuffle} aria-label={L('Shuffle', 'Lecture mélangée')} onClick={toggleShuffle}><Icon name="shuffle" /></button>
+            <button type="button" className="ico" aria-label={L('Previous', 'Précédent')} onClick={() => step(-1)}><Icon name="prev" /></button>
+            <button type="button" className={`grand${waiting ? ' charge' : ''}`} aria-label={playing ? 'Pause' : L('Play', 'Lecture')} onClick={toggle}><Icon name={playing ? 'pause' : 'play'} /></button>
+            <button type="button" className="ico" aria-label={L('Next', 'Suivant')} onClick={() => step(1)}><Icon name="next" /></button>
+            <button type="button" className="ico" aria-pressed={repeat !== 'off'} aria-label={L(...REPEAT[repeat])} title={L(...REPEAT[repeat])} onClick={cycleRepeat}><Icon name="repeat" />{repeat === 'one' && <sup>1</sup>}</button>
           </div>
           <div className="onglets">
-            <button type="button" aria-expanded={tab === 'words'} onClick={() => pick('words')}><Icon name="words" />Paroles</button>
-            <button type="button" aria-expanded={tab === 'queue'} onClick={() => pick('queue')}><Icon name="list" />File</button>
-            <button type="button" aria-expanded={tab === 'sleep'} className={asleep ? 'actif' : undefined} onClick={() => pick('sleep')}><Icon name="moon" />Veille</button>
+            <button type="button" aria-expanded={tab === 'words'} onClick={() => pick('words')}><Icon name="words" />{L('Lyrics', 'Paroles')}</button>
+            <button type="button" aria-expanded={tab === 'queue'} onClick={() => pick('queue')}><Icon name="list" />{L('Queue', 'File')}</button>
+            <button type="button" aria-expanded={tab === 'sleep'} className={asleep ? 'actif' : undefined} onClick={() => pick('sleep')}><Icon name="moon" />{L('Sleep', 'Veille')}</button>
             <label className="volume"><Icon name="volume" /><input type="range" min="0" max="1" step="0.02" value={volume} aria-label="Volume" style={{ '--fait': `${volume * 100}%` }} onChange={(e) => setVolume(Number(e.target.value))} /></label>
           </div>
           {tab && <div className="tiroir">{tab === 'words' ? <Lyrics key={track.id} track={track} /> : tab === 'queue' ? <Queue /> : <Sleep />}</div>}
@@ -137,14 +127,15 @@ function Ring() {
 export function MiniPlayer({ onOpen }) {
   const track = useCurrent();
   const playing = usePlayer((p) => p.playing);
-  if (!track) return null;
+  const cued = usePlayer((p) => p.cued);
+  if (!track || cued) return null;
   return (
     <div className={`mini${track.source === 'youtube' ? ' video' : ''}`} style={{ '--pochette': track.color || undefined }}>
       {track.source === 'youtube' && <div className="ecran" data-youtube="" />}
-      <button type="button" className="ouvrir" onClick={onOpen} aria-label={`Ouvrir le lecteur : ${track.title}`}>
+      <button type="button" className="ouvrir" onClick={onOpen} aria-label={L(`Open the player: ${track.title}`, `Ouvrir le lecteur : ${track.title}`)}>
         <span className="rond"><Ring /><Vignette track={track} /></span><span className="noms"><b>{track.title}</b><i>{track.artist}</i></span></button>
-      <button type="button" className="ico" aria-label={playing ? 'Pause' : 'Lecture'} onClick={toggle}><Icon name={playing ? 'pause' : 'play'} /></button>
-      <button type="button" className="ico" aria-label="Suivant" onClick={() => step(1)}><Icon name="next" /></button>
+      <button type="button" className="ico" aria-label={playing ? 'Pause' : L('Play', 'Lecture')} onClick={toggle}><Icon name={playing ? 'pause' : 'play'} /></button>
+      <button type="button" className="ico" aria-label={L('Next', 'Suivant')} onClick={() => step(1)}><Icon name="next" /></button>
     </div>
   );
 }

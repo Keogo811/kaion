@@ -1,8 +1,9 @@
 // Le moteur de lecture. Il vit hors de React : la musique ne dépend d'aucun écran.
 import { useSyncExternalStore } from 'react';
-import { getState, set as setLibrary, track, toast, editTrack, available } from '../library/store';
+import { getState, set as setLibrary, track, toast, noteTrack, available, isOwner } from '../library/store';
 import * as idb from '../../shared/idb';
-import * as cloud from '../../shared/cloud';
+import { mediaUrl } from '../../shared/api';
+import { L } from '../../shared/lang';
 import { keepOffline } from '../sync/sync';
 import { coverUrl } from '../library/covers';
 import { loadApi, learn } from '../import/youtube';
@@ -48,12 +49,12 @@ let prepared = null;
 let request = 0;
 
 async function resolve(id) {
-  const blob = await idb.get('audio', id);
+  const blob = isOwner() ? await idb.get('audio', id) : null;
   if (blob) return { id, url: URL.createObjectURL(blob), local: true };
   const t = track(id);
-  if (!t?.audio_path) throw new Error('Ce morceau n’est pas encore arrivé en ligne depuis l’autre appareil.');
-  if (!navigator.onLine) throw new Error('Pas d’internet, et ce morceau n’est pas gardé sur cet appareil.');
-  return { id, url: await cloud.signedUrl(t.audio_path), local: false };
+  if (!t?.audio_path) throw new Error(L('This song hasn’t come online from your other device yet.', 'Ce morceau n’est pas encore arrivé en ligne depuis l’autre appareil.'));
+  if (!navigator.onLine) throw new Error(L('No internet, and this song isn’t kept on this device.', 'Pas d’internet, et ce morceau n’est pas gardé sur cet appareil.'));
+  return { id, url: mediaUrl(id), local: false };
 }
 const release = (s) => s?.local && URL.revokeObjectURL(s.url);
 
@@ -104,7 +105,7 @@ function youtube() {
         },
         onError: ({ data }) => {
           if (!onYouTube()) return;
-          trouble(data === 100 ? 'Cette vidéo n’existe plus.' : data === 101 || data === 150 ? 'Cette vidéo refuse d’être lue hors de YouTube.' : 'YouTube n’a pas pu lire cette vidéo.');
+          trouble(data === 100 ? L('this video no longer exists.', 'cette vidéo n’existe plus.') : data === 101 || data === 150 ? L('this video can only be played on YouTube.', 'cette vidéo refuse d’être lue hors de YouTube.') : L('YouTube couldn’t play this video.', 'YouTube n’a pas pu lire cette vidéo.'));
         },
       },
     });
@@ -114,6 +115,7 @@ function youtube() {
 
 /* ---------- lecture ---------- */
 let failures = 0;
+let retried = false;
 function trouble(message) {
   const t = track(state.id);
   set({ playing: false, waiting: false });
@@ -127,13 +129,13 @@ async function start(id, at = 0, autoplay = true) {
   counted = at > 0 && counted;
   const t = track(id);
   if (!t) return;
-  set({ id, time: at, duration: t.duration || 0, waiting: autoplay, playing: autoplay });
+  set({ id, cued: false, time: at, duration: t.duration || 0, waiting: autoplay, playing: autoplay });
   remember();
   session();
   if (t.source === 'youtube') {
     audio.pause();
     try {
-      if (!navigator.onLine) throw new Error('YouTube demande internet.');
+      if (!navigator.onLine) throw new Error(L('YouTube needs internet.', 'YouTube demande internet.'));
       const p = await youtube();
       if (mine !== request) return;
       ytVideo = t.youtube_id;
@@ -173,7 +175,7 @@ function tick(time) {
   if (!counted && state.duration && time > state.duration / 2) {
     counted = true;
     const t = track(state.id);
-    if (t) editTrack(t.id, { plays: (t.plays || 0) + 1, played_at: new Date().toISOString() });
+    if (t) noteTrack(t.id, { plays: (t.plays || 0) + 1, played_at: new Date().toISOString() });
   }
   if (Math.abs(time - saved) > 5) { saved = time; remember(); }
   if (state.sleepAt && Date.now() >= state.sleepAt) { pause(); set({ sleepAt: null }); }
@@ -186,11 +188,12 @@ audio.addEventListener('durationchange', () => {
 audio.addEventListener('playing', () => {
   if (!here()) return;
   failures = 0;
+  if (state.time > 1) retried = false;
   set({ playing: true, waiting: false });
   session();
   prepareNext();
   const t = track(state.id);
-  if (!loaded.local && getState().prefs.keepPlayed && t) keepOffline(t).catch(() => {});
+  if (isOwner() && !loaded.local && getState().prefs.keepPlayed && t) keepOffline(t).catch(() => {});
 });
 audio.addEventListener('pause', () => { if (here() && !audio.ended && !state.waiting) { set({ playing: false }); session(); } });
 audio.addEventListener('waiting', () => { if (here()) set({ waiting: true }); });
@@ -200,8 +203,8 @@ audio.addEventListener('error', () => {
   const { id, local } = loaded;
   const at = state.time;
   loaded = null;
-  // Une adresse en ligne finit par expirer : on en redemande une, une seule fois.
-  if (!local && navigator.onLine && at > 0) start(id, at); else trouble('lecture impossible.');
+  // Un lien temporaire finit par expirer : on en redemande un, une seule fois.
+  if (!local && navigator.onLine && !retried) { retried = true; start(id, at); } else trouble(L('can’t be played.', 'lecture impossible.'));
 });
 
 function ended() {
@@ -235,7 +238,7 @@ export function playList(ids, first, from = '') {
   const ok = list.filter((x) => available(track(x)));
   if (!list.length) return;
   if (first ? !available(track(first)) : !ok.length) {
-    toast(navigator.onLine ? 'Ce fichier n’est pas encore arrivé en ligne depuis l’autre appareil.' : 'Pas disponible sans internet : ce n’est pas gardé sur cet appareil.');
+    toast(navigator.onLine ? L('This file hasn’t come online from your other device yet.', 'Ce fichier n’est pas encore arrivé en ligne depuis l’autre appareil.') : L('Not available offline: it isn’t kept on this device.', 'Pas disponible sans internet : ce n’est pas gardé sur cet appareil.'));
     return;
   }
   let queue = list;
@@ -246,6 +249,11 @@ export function playList(ids, first, from = '') {
   }
   set({ order: list, queue, index: queue.indexOf(id), from });
   start(id);
+}
+/** Prépare une liste sans lancer le son : c'est la fleur d'accueil du visiteur. */
+export function cue(ids, id = ids[0], from = '') {
+  const t = track(id);
+  if (t) set({ id, order: ids, queue: ids, index: ids.indexOf(id), from, cued: true, time: 0, duration: t.duration || 0 });
 }
 export function shuffleList(ids, from) { set({ shuffle: true }); playList(ids, null, from); }
 
@@ -266,7 +274,7 @@ export function enqueue(ids, next) {
   set({ queue: [...state.queue.slice(0, at), ...ids, ...state.queue.slice(at)], order: [...state.order, ...ids] });
   remember();
   prepareNext();
-  toast(next ? 'Ce sera le prochain.' : 'Ajouté à la file.');
+  toast(next ? L('Playing next.', 'Ce sera le prochain.') : L('Added to the queue.', 'Ajouté à la file.'));
 }
 export function unqueue(i) {
   if (i === state.index) return;
@@ -384,3 +392,14 @@ if (ms) {
 }
 addEventListener('pagehide', remember);
 if (import.meta.env?.DEV) Object.assign(window, { kaion: { player, getState, setLibrary, audio } });
+/** Coupe tout : changement de personne devant l'écran. */
+export function stopAll() {
+  request++;
+  audio.pause();
+  stopYouTube();
+  release(loaded);
+  release(prepared);
+  loaded = prepared = null;
+  set({ id: null, queue: [], order: [], index: -1, from: '', playing: false, waiting: false, time: 0, duration: 0 });
+  try { localStorage.removeItem(MEM); } catch { /* rien à effacer */ }
+}

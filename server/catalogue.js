@@ -1,11 +1,15 @@
 // Le catalogue : un seul fichier privé qui contient toutes les fiches et les playlists.
 import { randomUUID } from 'node:crypto';
-import { get, put, del, list, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, put, del, head, list, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
 import { stop } from './http.js';
 
 const FILE = 'catalogue.json';
 const DAY = 86_400_000;
+const TRIES = 7;
 export const storeReady = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+
+// À la lecture, Vercel compresse la réponse et marque la version « faible » (W/"…"), que l'écriture refuse.
+const strong = (etag) => (etag || '').replace(/^W\//, '') || null;
 
 let memory = { data: null, etag: null, at: 0 };
 
@@ -15,7 +19,7 @@ export async function read(age = 0) {
   if (memory.data && Date.now() - memory.at < age) return memory;
   const res = await get(FILE, { access: 'private', useCache: false });
   memory = res
-    ? { data: await new Response(res.stream).json(), etag: res.blob.etag, at: Date.now() }
+    ? { data: await new Response(res.stream).json(), etag: strong(res.blob.etag), at: Date.now() }
     : { data: { id: randomUUID(), tracks: [], playlists: [] }, etag: null, at: Date.now() };
   return memory;
 }
@@ -26,10 +30,23 @@ export async function findTrack(id, accept) {
   return look(await read(20_000)) || look(await read(2_000)) || null;
 }
 
+/** La version à présenter pour écrire vient de head(), et le contenu lu doit être de cette version-là. */
+async function readToWrite(last) {
+  const now = await head(FILE).catch((e) => { if (e instanceof BlobNotFoundError) return null; throw e; });
+  const { data, etag } = await read();
+  if (!now) return etag ? null : { data, etag: null };
+  if (etag === strong(now.etag)) return { data, etag: now.etag };
+  // Si Vercel change un jour la forme de ses versions à la lecture, la taille du fichier départage au dernier essai.
+  return last && Buffer.byteLength(JSON.stringify(data)) === now.size ? { data, etag: now.etag } : null;
+}
+
 /** Lit, modifie, réécrit. Si un autre appareil a écrit entre-temps, on recommence. */
 export async function change(edit) {
-  for (let i = 0; i < 5; i++) {
-    const { data, etag } = await read();
+  for (let i = 0; i < TRIES; i++) {
+    const pause = () => new Promise((r) => { setTimeout(r, 80 + Math.random() * 200 * (i + 1)); });
+    const found = await readToWrite(i === TRIES - 1);
+    if (!found) { await pause(); continue; }
+    const { data, etag } = found;
     const next = structuredClone(data);
     const result = await edit(next);
     const limit = Date.now() - 90 * DAY;
@@ -43,13 +60,13 @@ export async function change(edit) {
     next.day = today;
     try {
       const done = await put(FILE, JSON.stringify(next), { ...options, ...(etag ? { ifMatch: etag } : { allowOverwrite: false }) });
-      memory = { data: next, etag: done.etag, at: Date.now() };
+      memory = { data: next, etag: strong(done.etag), at: Date.now() };
       return { result, ...memory };
     } catch (e) {
       memory.at = 0;
       const clash = e instanceof BlobPreconditionFailedError || (!etag && /already exists/i.test(e.message));
       if (!clash) throw e;
-      await new Promise((r) => { setTimeout(r, 80 + Math.random() * 200 * (i + 1)); });
+      await pause();
     }
   }
   throw stop('busy', 409);
@@ -132,16 +149,24 @@ export async function merge({ tracks = [], playlists = [] }) {
 export const ROOM = 950_000_000;
 export const usedBy = (data) => data.tracks.reduce((sum, t) => sum + (!t.deleted && t.audio_path ? Number(t.size) || 0 : 0), 0);
 
-/** Parmi les fichiers rangés, ceux qu'une autre copie a remplacés. Un fichier que rien ne remplace n'est jamais jeté avant un mois. */
+/**
+ * Les fichiers rangés en trop. Le son d'un morceau ne change jamais : une seule copie suffit, celle du catalogue, sinon la plus récente.
+ * Une pochette remplacée, ou un fichier que rien n'annonce, attend un mois.
+ */
 export function leftovers(files, data, now = Date.now()) {
   const rows = new Map(data.tracks.map((t) => [t.id, t]));
   const field = { audio: 'audio_path', covers: 'cover_path', motion: 'motion_path' };
-  return files.filter(({ pathname, uploadedAt }) => {
-    const [, kind, id] = pathname.match(/^(audio|covers|motion)\/([0-9a-f-]{36})-\d+\.\w+$/) || [];
-    if (!kind) return false;
+  const age = (f) => now - new Date(f.uploadedAt).getTime();
+  const groups = new Map();
+  for (const f of files) {
+    const [, group] = f.pathname.match(/^((?:audio|covers|motion)\/[0-9a-f-]{36})-\d+\.\w+$/) || [];
+    if (group) groups.set(group, [...(groups.get(group) || []), f]);
+  }
+  return [...groups].flatMap(([group, copies]) => {
+    const [kind, id] = group.split('/');
     const used = rows.get(id)?.[field[kind]];
-    if (used === pathname) return false;
-    return now - new Date(uploadedAt).getTime() > (used ? DAY : 30 * DAY);
+    const kept = copies.find((f) => f.pathname === used) || copies.sort((a, b) => age(a) - age(b))[0];
+    return copies.filter((f) => f.pathname !== used && age(f) > (f !== kept && kind !== 'covers' ? DAY / 24 : 30 * DAY));
   });
 }
 

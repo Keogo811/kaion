@@ -166,10 +166,12 @@ test('ménage du stockage : seulement les vrais doublons', () => {
   const at = (days) => new Date(now - days * 86_400_000);
   const data = { tracks: [{ id: a, audio_path: `audio/${a}-2.mp3`, size: 10 }, { id: b, audio_path: null, size: 99 }] };
   const files = [
-    { pathname: `audio/${a}-1.mp3`, uploadedAt: at(2) }, { pathname: `audio/${a}-2.mp3`, uploadedAt: at(90) }, { pathname: `audio/${a}-3.mp3`, uploadedAt: at(0.1) },
-    { pathname: `audio/${b}-1.mp3`, uploadedAt: at(5) }, { pathname: 'catalogue.json', uploadedAt: at(90) }, { pathname: 'secours/1.json', uploadedAt: at(90) },
+    { pathname: `audio/${a}-1.mp3`, uploadedAt: at(2) }, { pathname: `audio/${a}-2.mp3`, uploadedAt: at(90) }, { pathname: `audio/${a}-3.mp3`, uploadedAt: at(0.01) },
+    { pathname: `audio/${b}-1.mp3`, uploadedAt: at(5) }, { pathname: `audio/${b}-2.mp3`, uploadedAt: at(4) }, { pathname: `covers/${b}-1.jpg`, uploadedAt: at(5) }, { pathname: `covers/${b}-2.jpg`, uploadedAt: at(4) },
+    { pathname: 'catalogue.json', uploadedAt: at(90) }, { pathname: 'secours/1.json', uploadedAt: at(90) },
   ];
-  assert.deepEqual(leftovers(files, data, now).map((f) => f.pathname), [`audio/${a}-1.mp3`]);
+  // Garde le son du catalogue, ou la copie la plus récente s'il n'est pas encore annoncé. Ne touche pas à ce qui vient d'arriver.
+  assert.deepEqual(leftovers(files, data, now).map((f) => f.pathname), [`audio/${a}-1.mp3`, `audio/${b}-1.mp3`]);
   assert.equal(usedBy(data), 10);
 });
 

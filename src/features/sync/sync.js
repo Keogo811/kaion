@@ -170,7 +170,11 @@ async function go() {
     const tired = getState().tracks.filter((t) => resting.has(t.id) && toSend(t, getState().onDevice).length).map((t) => resting.get(t.id).until);
     if (tired.length) later(Math.max(5000, Math.min(...tired) - Date.now()));
     say('done');
-    if (Date.now() - (getState().space?.at || 0) > 7 * 24 * HOUR || files.length >= 10) inventory().catch(() => {});
+    const { space, tracks } = getState();
+    const age = Date.now() - (space?.at || 0);
+    const useful = tracks.reduce((n, t) => n + (t.audio_path && !t.deleted ? Number(t.size) || 0 : 0), 0);
+    // Des doublons traînent : on repasse au bout d'une heure.
+    if (age > 7 * 24 * HOUR || files.length >= 10 || (age > HOUR && space.bytes > useful * 1.2 + 5e7)) inventory().catch(() => {});
   } catch (e) {
     if (!e.code) console.error(e);
     say(!navigator.onLine ? 'offline' : e.code === 'login' ? 'login' : 'error', { message: e.code ? e.message : L('Something went wrong.', 'Un problème est survenu.'), code: e.code });

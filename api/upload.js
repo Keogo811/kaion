@@ -4,8 +4,8 @@ import { onlyOwner } from '../server/owner.js';
 import { isId } from '../server/catalogue.js';
 import { writeLink } from '../server/links.js';
 
-const EXT = { audio: ['mp3', 'm4a', 'aac', 'flac', 'ogg', 'wav'], covers: ['jpg'] };
-const MAX = { audio: 100 * 1024 * 1024, covers: 3 * 1024 * 1024 };
+const EXT = { motion: ['bin'], audio: ['mp3', 'm4a', 'aac', 'flac', 'ogg', 'wav'], covers: ['jpg'] };
+const MAX = { motion: 400 * 1024, audio: 100 * 1024 * 1024, covers: 3 * 1024 * 1024 };
 
 export const POST = guard(async (req) => {
   onlyOwner(req);

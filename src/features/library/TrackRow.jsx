@@ -3,6 +3,7 @@ import Icon from '../../shared/Icon';
 import { L, useLang } from '../../shared/lang';
 import { clock, initial } from '../../shared/format';
 import { editTrack, useStore, useOwner, available } from './store';
+import { isWaiting } from './Publish';
 import { useCover } from './covers';
 import { usePlayer, toggle } from '../player/engine';
 
@@ -39,7 +40,8 @@ function TrackRow({ track, number, onPlay, onMenu, selecting, selected, onSelect
       </button>
       {owner && (
         <span className="etat">
-          {track.published && <span title={L('On the public site', 'Sur le site public')} className="publie"><Icon name="eye" /></span>}
+          {isWaiting(track) ? <span className="attend">{L('needs a YouTube link', 'lien YouTube manquant')}</span>
+            : track.published && <span title={L('On the public site', 'Sur le site public')} className={`publie ${track.kind === 'loved' ? 'loved' : ''}`}><Icon name="eye" /></span>}
           {track.source === 'youtube' && <span className="yt">YouTube</span>}
           {track.source === 'file' && here && online && <span title={L('Kept on this device', 'Gardé sur cet appareil')}><Icon name="kept" /></span>}
           {missing && <span title={L('Not sent yet by your other device', 'Pas encore envoyé par l’autre appareil')}><Icon name="cloud" /></span>}

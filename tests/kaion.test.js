@@ -6,6 +6,10 @@ import { relief, levels, vivid } from '../src/features/import/analyse.js';
 import { readLyrics, writeLyrics, isTimed, lineAt, mark, guessLanguage, toTranslate, align, translateOnline } from '../src/features/lyrics/text.js';
 import { clock, length, plain } from '../src/shared/format.js';
 
+import { toRomaji, readTokens } from '../src/features/lyrics/kana.js';
+import { motionOf, BANDS, FPS } from '../src/features/import/motion.js';
+import { isOpen, isPublic, showcase } from '../server/catalogue.js';
+
 const ID = 'dQw4w9WgXcQ';
 
 test('liens YouTube', () => {
@@ -89,4 +93,40 @@ test('durées et recherche', () => {
   assert.equal(clock(NaN), '0:00');
   assert.equal(length(5400), '1 h 30');
   assert.equal(plain('Été'), 'ete');
+});
+
+test('romaji : kana, petits signes, particules', () => {
+  assert.equal(toRomaji('しゃしん'), 'shashin');
+  assert.equal(toRomaji('マッチ'), 'matchi');
+  assert.equal(toRomaji('ちょっと'), 'chotto');
+  assert.equal(toRomaji('パーティー'), 'paatii');
+  assert.equal(toRomaji('しんや'), 'shin’ya');
+  const t = (surface_form, reading, pos, pos_detail_1 = '*') => ({ surface_form, reading, pronunciation: reading, pos, pos_detail_1 });
+  assert.equal(readTokens([t('君', 'キミ', '名詞'), t('は', 'ハ', '助詞', '係助詞'), t('待っ', 'マッ', '動詞', '自立'), t('て', 'テ', '助詞', '接続助詞'), t('い', 'イ', '動詞', '非自立'), t('た', 'タ', '助動詞'), t('。', '。', '記号')]), 'kimi wa matteita.');
+  assert.equal(readTokens([t('一', 'イチ', '名詞'), t('人', 'ニン', '名詞', '接尾')]), 'hitori');
+});
+
+test('mouvement : le grave fait bouger les graves, le silence rien', () => {
+  const rate = 16000;
+  const beat = Float32Array.from({ length: rate * 4 }, (_, i) => (i % rate < rate / 4 ? Math.sin((2 * Math.PI * 60 * i) / rate) : 0));
+  const m = motionOf(beat, rate);
+  assert.equal(m.length, 2 + BANDS * FPS * 4);
+  const at = (sec, b) => m[2 + Math.round(sec * FPS) * BANDS + b];
+  assert.ok(at(1.1, 0) > 200, `coup : ${at(1.1, 0)}`);
+  assert.ok(at(1.7, 0) < 40, `creux : ${at(1.7, 0)}`);
+  assert.ok(motionOf(new Float32Array(rate), rate).slice(2).every((x) => x === 0));
+});
+
+test('visiteur : les chansons des autres passent par YouTube, sans fichier ni paroles', () => {
+  const base = { id: 'a', title: 'T', published: true, source: 'file', audio_path: 'audio/x.mp3', cover_path: 'covers/x.jpg', lyrics: 'secret', translations: { en: {} }, romaji: {}, tags: [] };
+  assert.equal(isPublic({ ...base, kind: 'loved' }), false);
+  const loved = { ...base, kind: 'loved', youtube_id: ID };
+  assert.equal(isPublic(loved), true);
+  assert.equal(isOpen(loved), false);
+  const [seen] = showcase({ tracks: [loved], playlists: [] }).tracks;
+  assert.equal(JSON.stringify(seen).includes('secret'), false);
+  assert.deepEqual([seen.source, seen.audio_path, seen.cover_path], ['youtube', null, null]);
+  assert.equal(isOpen({ ...loved, free: true }), true);
+  assert.equal(isOpen(base), true); // publié avant les deux salles : une chanson de Keogo
+  assert.equal(isOpen({ ...base, published: false }), false);
 });

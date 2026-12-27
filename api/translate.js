@@ -1,7 +1,7 @@
 // Traduit les paroles d'un morceau une fois pour toutes, puis garde le résultat au catalogue.
 import { json, fail, guard, sameSite } from '../server/http.js';
 import { isOwner } from '../server/owner.js';
-import { findTrack, change, isId, isPublic } from '../server/catalogue.js';
+import { findTrack, change, isId, isOpen } from '../server/catalogue.js';
 import { readLyrics, mark, guessLanguage, toTranslate, align, translateOnline } from '../src/features/lyrics/text.js';
 
 export const maxDuration = 60;
@@ -12,7 +12,7 @@ export const POST = guard(async (req) => {
   const { id, to } = await req.json();
   if (!isId(id) || !['en', 'fr'].includes(to)) return fail('ask');
   const owner = isOwner(req);
-  const track = await findTrack(id, (t) => owner || isPublic(t));
+  const track = await findTrack(id, (t) => owner || isOpen(t));
   if (!track) return fail('missing', 404);
   const lines = readLyrics(track.lyrics);
   const of = mark(lines);

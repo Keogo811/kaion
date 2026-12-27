@@ -6,8 +6,8 @@ Le site où je présente mes chansons, et mon lecteur de musique personnel sur P
 
 ## Deux visages
 
-- **Visiteur** : écoute les chansons publiées, lit les paroles qui suivent la voix, les traduit, partage un lien. Il ne peut rien modifier.
-- **Propriétaire** (lien « Owner », mot de passe) : bibliothèque complète, imports, playlists, paroles, publication. Un morceau est privé tant qu'il n'est pas publié.
+- **Visiteur** : deux salles, « My songs » (fleurs rouges) et « Songs I love » (fleurs dorées), rangées par genre. Il écoute, lit les paroles qui suivent la voix, les traduit, partage un lien. Il ne peut rien modifier.
+- **Propriétaire** (lien « Owner », mot de passe) : bibliothèque complète, imports, playlists, paroles, publication. Un morceau est privé tant qu'il n'est pas publié. Les chansons d'autres artistes passent par le lecteur officiel de YouTube, sauf licence libre : leur fichier et leurs paroles ne sont jamais envoyés aux visiteurs.
 
 Le site est en anglais, avec le français au choix.
 
@@ -15,7 +15,8 @@ Le site est en anglais, avec le français au choix.
 
 - **Ajouter** : fichiers ou dossiers (MP3, M4A, FLAC, OGG, WAV), liens audio directs, enregistrements libres d'Internet Archive, vidéos et playlists YouTube (lecteur officiel).
 - **Écouter** : file d'attente, mélange, boucle, minuterie de veille, écran verrouillé, écoute sans internet des morceaux gardés sur l'appareil.
-- **Paroles** : lues dans le fichier ou collées, puis calées sur la voix en appuyant sur Espace à chaque ligne. La traduction est faite une fois, gardée, et peut être corrigée.
+- **Paroles** : lues dans le fichier ou collées, puis calées sur la voix en appuyant sur Espace à chaque ligne. La traduction est faite une fois, gardée, et peut être corrigée. Pour le japonais, un bouton ajoute le romaji (dictionnaire kuromoji, sur le serveur).
+- **La fleur** : à l'import, le son est découpé en 12 bandes, 20 fois par seconde. La fleur relit ce fichier pendant l'écoute, sans toucher au son.
 
 ## Lancer
 

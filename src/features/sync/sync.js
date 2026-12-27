@@ -2,10 +2,11 @@
 import * as api from '../../shared/api';
 import * as idb from '../../shared/idb';
 import { L } from '../../shared/lang';
-import { getState, set, store, keepAudio, dropAudio, onChange } from '../library/store';
+import { getState, set, store, keepAudio, dropAudio, editTrack, onChange } from '../library/store';
+import { analyse } from '../import/analyse';
 
 const EXT = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/ogg': 'ogg', 'audio/wav': 'wav' };
-const PRIVATE = ['dirty', 'quiet', 'problem', 'cover_local', 'cover_stamp', 'synced_at', 'user_id'];
+const PRIVATE = ['dirty', 'quiet', 'problem', 'cover_local', 'cover_stamp', 'motion_local', 'synced_at', 'user_id'];
 const HOUR = 3_600_000;
 const time = (d) => Date.parse(d);
 const outgoing = (row) => Object.fromEntries(Object.entries(row).filter(([k]) => !PRIVATE.includes(k)));
@@ -30,7 +31,7 @@ async function pull() {
     }
     for (const local of [...getState()[table]]) {
       if (remote.has(local.id) || local.dirty) continue;
-      if (other) await store(table, { ...local, dirty: true, ...(table === 'tracks' ? { audio_path: null, cover_path: null, cover_local: Boolean(await idb.get('covers', local.id)) } : {}) });
+      if (other) await store(table, { ...local, dirty: true, ...(table === 'tracks' ? { audio_path: null, cover_path: null, motion_path: null, cover_local: Boolean(await idb.get('covers', local.id)), motion_local: Boolean(await idb.get('meta', `motion.${local.id}`)) } : {}) });
       else if (local.deleted) { await idb.del(table, local.id); set({ [table]: getState()[table].filter((r) => r.id !== local.id) }); }
       else { await store(table, { ...local, deleted: true }); if (table === 'tracks') await dropAudio(local.id); }
     }
@@ -50,6 +51,10 @@ async function sendFiles(row) {
     const cover = await idb.get('covers', row.id);
     if (cover) files.cover_path = await api.upload('covers', row.id, 'jpg', cover);
   }
+  if (row.motion_local) {
+    const motion = await idb.get('meta', `motion.${row.id}`);
+    if (motion) files.motion_path = await api.upload('motion', row.id, 'bin', new Blob([motion]));
+  }
   return files;
 }
 
@@ -59,7 +64,7 @@ async function push(table, rows) {
   for (const { row, files } of rows) {
     const now = getState()[table].find((r) => r.id === row.id) || row;
     const same = now.updated_at === row.updated_at;
-    await store(table, { ...now, ...files, dirty: !same, quiet: same ? false : now.quiet, ...(table === 'tracks' ? { problem: null, cover_local: same ? false : now.cover_local } : {}) });
+    await store(table, { ...now, ...files, dirty: !same, quiet: same ? false : now.quiet, ...(table === 'tracks' ? { problem: null, cover_local: same ? false : now.cover_local, motion_local: false } : {}) });
   }
 }
 
@@ -117,9 +122,34 @@ export function startSync() {
   onChange(() => later());
   addEventListener('online', () => sync());
   addEventListener('offline', () => { if (getState().mode === 'online') set({ sync: { status: 'offline', message: '' } }); });
+  setTimeout(growMotion, 4000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) later(300); });
   setInterval(() => { if (!document.hidden) sync(); }, 300_000);
   sync();
+}
+
+/** Calcule, sans se presser, le mouvement des morceaux ajoutés avant que la fleur sache vibrer. */
+let growing = false;
+export async function growMotion() {
+  if (growing || getState().mode === 'visitor') return;
+  growing = true;
+  try {
+    const tried = new Set();
+    for (;;) {
+      const { tracks, onDevice, imports } = getState();
+      const t = tracks.find((x) => !x.deleted && x.source === 'file' && !x.motion_path && !x.motion_local && onDevice.has(x.id) && !tried.has(x.id));
+      if (!t) break;
+      tried.add(t.id);
+      await new Promise((r) => { setTimeout(r, imports.done < imports.total ? 5000 : 1500); });
+      const blob = await idb.get('audio', t.id);
+      if (!blob || blob.size > 60 * 1024 * 1024) continue;
+      try {
+        const { motion } = await analyse(await blob.arrayBuffer());
+        await idb.put('meta', `motion.${t.id}`, motion);
+        await editTrack(t.id, { motion_local: true });
+      } catch { /* fichier illisible : la fleur se contentera du relief */ }
+    }
+  } finally { growing = false; }
 }
 
 /** Garde un morceau sur l'appareil pour l'écouter sans internet. */
@@ -129,6 +159,7 @@ export function keepOffline(t) {
   if (!fetching.has(t.id)) {
     fetching.set(t.id, api.download(t.id)
       .then((blob) => keepAudio(t.id, new Blob([blob], { type: t.mime || blob.type })))
+      .then(() => { growMotion(); })
       .finally(() => fetching.delete(t.id)));
   }
   return fetching.get(t.id);

@@ -29,7 +29,8 @@ export default function Login() {
   const ready = setup?.store && setup?.password;
   return (
     <>
-      <header className="entete"><h1>{L('Owner', 'Propriétaire')}</h1></header>
+      <header className="entete"><h1>{L('Owner', 'Propriétaire')}</h1>
+        <a className="creux retour" href="#/">{L('Back to the songs', 'Revenir aux chansons')}</a></header>
       <div className="fiche cle">
         {error && <p role="alert" className="erreur">{error}</p>}
         {ready && (

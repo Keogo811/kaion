@@ -1,6 +1,6 @@
 // Trouve la traduction des paroles : déjà faite, puis par le site, puis par le navigateur.
 import { getState, track, editTrack, isOwner, set } from '../library/store';
-import { translateOnServer, ApiError } from '../../shared/api';
+import { translateOnServer, romajiOnServer, ApiError } from '../../shared/api';
 import { later } from '../sync/sync';
 import { readLyrics, mark, guessLanguage, toTranslate, align, translateOnline } from './text';
 
@@ -20,6 +20,20 @@ async function inBrowser(list, from, to) {
   for (const line of list) pairs.set(line, await tool.translate(line));
   tool.destroy?.();
   return pairs;
+}
+
+export function knownRomaji(t) {
+  const v = t.romaji;
+  return v && v.of === mark(readLyrics(t.lyrics)) ? v.text.split('\n') : null;
+}
+/** Le dictionnaire japonais vit sur le serveur : il faut internet la première fois. */
+export async function romanize(id) {
+  const t = track(id);
+  if (!isOwner() || (getState().mode === 'online' && !t.dirty)) {
+    const made = await romajiOnServer({ id });
+    set({ tracks: getState().tracks.map((r) => (r.id === id ? { ...r, romaji: made } : r)) });
+    if (isOwner()) later(500);
+  } else await editTrack(id, { romaji: await romajiOnServer({ text: t.lyrics }) });
 }
 
 const running = new Map();

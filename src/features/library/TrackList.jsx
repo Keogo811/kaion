@@ -8,7 +8,9 @@ import { useStore, useOwner, editTrack, deleteTrack, getState, toast } from './s
 import { playList, shuffleList, enqueue, forget } from '../player/engine';
 import { keepOffline } from '../sync/sync';
 import TrackRow from './TrackRow';
-import TrackDialog, { PlaylistPicker, PublishNote } from './TrackDialog';
+import { genreLabel } from '../../shared/genres';
+import PublishForm from './Publish';
+import TrackDialog, { PlaylistPicker } from './TrackDialog';
 
 const SORTS = {
   recent: [['Latest', 'Derniers ajoutés'], (a, b) => (a.created_at < b.created_at ? 1 : -1)],
@@ -50,7 +52,7 @@ export default function TrackList({ tracks, name, from, ordered, onMove, playlis
   }, [tracks]);
   const shown = useMemo(() => {
     const parts = plain(words).split(/\s+/).filter(Boolean);
-    let list = tracks.filter((t) => (!tag || t.tags?.includes(tag)) && parts.every((p) => plain(`${t.title} ${t.artist} ${t.album} ${(t.tags || []).join(' ')}`).includes(p)));
+    let list = tracks.filter((t) => (!tag || t.tags?.includes(tag)) && parts.every((p) => plain(`${t.title} ${t.artist} ${t.album} ${genreLabel(t.genre || '')} ${(t.tags || []).join(' ')}`).includes(p)));
     if (!ordered) list = [...list].sort(SORTS[sort][1]);
     return list;
   }, [tracks, words, sort, tag, ordered]);
@@ -117,7 +119,7 @@ export default function TrackList({ tracks, name, from, ordered, onMove, playlis
         </div>
       )}
       {ask === 'playlist' && <Dialog title={L(`Add ${songs(chosen.size)}`, `Ajouter ${songs(chosen.size)}`)} onClose={() => setAsk(null)}><PlaylistPicker ids={all.map((t) => t.id)} onDone={() => { setAsk(null); setChosen(null); }} /></Dialog>}
-      {ask === 'publish' && <Dialog title={L(`Publish ${songs(chosen.size)}?`, `Publier ${songs(chosen.size)} ?`)} onClose={() => setAsk(null)}><PublishNote many={chosen.size > 1} onNo={() => setAsk(null)} onYes={async () => { setAsk(null); setChosen(null); for (const t of all) if (!t.published) await editTrack(t.id, { published: true }); toast(L('Published.', 'Publié.')); }} /></Dialog>}
+      {ask === 'publish' && <Dialog title={L(`Publish ${songs(chosen.size)}?`, `Publier ${songs(chosen.size)} ?`)} onClose={() => setAsk(null)}><PublishForm tracks={all} onDone={() => { setAsk(null); setChosen(null); }} /></Dialog>}
       {ask === 'delete' && (
         <Dialog title={L(`Delete ${songs(chosen.size)}?`, `Supprimer ${songs(chosen.size)} ?`)} onClose={() => setAsk(null)}>
           <div className="fiche"><p>{L('They will disappear from all your devices. This can’t be undone.', 'Ils disparaîtront de tous tes appareils. On ne peut pas revenir en arrière.')}</p>

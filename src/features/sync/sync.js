@@ -9,7 +9,7 @@ import { analyse } from '../import/analyse';
 import { receive, toSend, already } from './merge';
 
 const EXT = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/ogg': 'ogg', 'audio/wav': 'wav' };
-const PRIVATE = ['dirty', 'quiet', 'problem', 'cover_local', 'cover_stamp', 'motion_local', 'synced_at', 'user_id'];
+const PRIVATE = ['dirty', 'quiet', 'problem', 'cover_local', 'cover_stamp', 'motion_local', 'motion_stamp', 'synced_at', 'user_id'];
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 // Ces pannes concernent tout l'envoi, pas un morceau en particulier.
@@ -82,13 +82,13 @@ async function sendFile(id, { kind, field, stamp }) {
   const t = getState().tracks.find((x) => x.id === id);
   let blob = await idb.get(...{ audio: ['audio', id], covers: ['covers', id], motion: ['meta', `motion.${id}`] }[kind]);
   if (blob && kind === 'motion') blob = new Blob([blob]);
-  const path = blob?.size ? already(known || [], kind, id, blob.size) || await api.upload(kind, id, { covers: 'jpg', motion: 'bin' }[kind] || EXT[t.mime] || 'mp3', blob, stamp) : null;
+  const path = blob?.size ? (!(kind === 'motion' && t.motion_stamp) && already(known || [], kind, id, blob.size)) || await api.upload(kind, id, { covers: 'jpg', motion: 'bin' }[kind] || EXT[t.mime] || 'mp3', blob, stamp) : null;
   const now = getState().tracks.find((x) => x.id === id);
   if (!now || !online()) return;
   const patch = path ? { [field]: path, dirty: true, quiet: false } : {};
   if (kind === 'audio') patch.problem = path ? null : 'lost';
   if (kind === 'covers' && now.cover_stamp === t.cover_stamp) patch.cover_local = false;
-  if (kind === 'motion') patch.motion_local = false;
+  if (kind === 'motion' && now.motion_stamp === t.motion_stamp) Object.assign(patch, { motion_local: false, motion_stamp: null });
   await store('tracks', { ...now, ...patch });
 }
 

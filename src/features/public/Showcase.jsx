@@ -9,6 +9,8 @@ import { useCover } from '../library/covers';
 import { usePlayer, player, play, playList, shuffleList, toggle, cue } from '../player/engine';
 import TrackList from '../library/TrackList';
 import Fleur from '../player/Fleur';
+import Cadre from '../player/Cadre';
+import { speciesOf } from '../player/couleurs';
 import { Rivage, Shore, Time, Commands } from '../player/Rive';
 import { Volume } from '../player/Player';
 import { guessLanguage } from '../lyrics/text';
@@ -83,7 +85,7 @@ export function Tige({ track, onPlay, playing }) {
   const cover = useCover(track);
   const waiting = usePlayer((p) => p.id === track.id && p.waiting);
   const video = usePlayer((p) => track.source === 'youtube' && p.id === track.id && !p.cued);
-  if (video) return <div className="tige"><div className="ecran" data-youtube="" /></div>;
+  if (video) return <div className="tige"><Cadre key={track.id} track={track} /></div>;
   return (
     <div className={`tige${playing ? ' joue' : ''}${waiting ? ' attend' : ''}`}><Fleur track={track} cover={cover} interactive={Boolean(onPlay)} />
       {onPlay && <button type="button" className="lancer" aria-label={playing ? 'Pause' : L(`Play ${track.title}`, `Écouter ${track.title}`)} onClick={onPlay}><i><Icon name={playing ? 'pause' : 'play'} /></i></button>}
@@ -119,7 +121,7 @@ function Scene({ room, tracks, onQueue }) {
       <ul className="bouquet">{tracks.slice(0, 4).map((t, i) => {
         const [name, reading] = titleParts(t.title);
         return (
-          <li key={t.id}><button type="button" aria-pressed={t.id === id} onClick={() => (t.id === id ? press() : playList(ids, t.id))}>
+          <li key={t.id} style={speciesOf(t).css}><button type="button" aria-pressed={t.id === id} onClick={() => (t.id === id ? press() : playList(ids, t.id))}>
             <Fleurette track={t} order={i} /><span><b>{name}</b><i>{reading || t.artist}</i></span></button></li>
         );
       })}</ul>
@@ -136,7 +138,7 @@ function Plant({ track, order, ids, wide }) {
   const [name, reading] = titleParts(track.title);
   const verb = playing ? L('Pause', 'Mettre en pause') : L('Play', 'Écouter');
   return (
-    <li className={`plante ${roomOf(track)}${current ? ' actuelle' : ''}${wide ? ' grande' : ''}`} style={{ '--rang': order % 12 }}>
+    <li className={`plante ${roomOf(track)}${current ? ' actuelle' : ''}${wide ? ' grande' : ''}`} style={{ '--rang': order % 12, ...speciesOf(track).css }}>
       <button type="button" className="cueillir" onClick={go} aria-label={`${verb} ${track.title}${track.artist ? `, ${track.artist}` : ''}`}>
         <Fleurette track={track} order={order} />
         <span className="signe" aria-hidden="true"><Icon name={playing ? 'pause' : 'play'} /></span>

@@ -178,8 +178,8 @@ dialog[open]{animation:pose .22s cubic-bezier(.2,.8,.2,1)}
 .cochables i{color:var(--doux);font-size:.92rem}
 
 /* ---------- l'encre : le lecteur ---------- */
-.rivage,.encre{--texte:var(--os);--doux:#b3a496;--filet:#eadfcd2b;--rouge:#ff6d74;--papier:var(--encre);--papier-2:#ffffff14;color-scheme:dark;color:var(--os);--lueur:#5a121a;--nuit:#2b0c12;transition:--lueur .9s,--nuit .9s}
-.rivage.loved{--lueur:#5a3b0b;--nuit:#2a1b07;--rouge:#ffc861}
+.rivage,.encre{--texte:var(--os);--doux:#b3a496;--filet:#eadfcd2b;--rouge:#ff6d74;--papier:var(--encre);--papier-2:#ffffff14;color-scheme:dark;color:var(--os);transition:--lueur .9s,--nuit .9s}
+.rivage{--rouge:var(--vif,#ff6d74)}
 .rivage{position:relative;overflow:hidden;background:radial-gradient(ellipse var(--large,58%) var(--haute,62%) at var(--fx,71%) var(--fy,36%),var(--lueur) 0,var(--nuit) 42%,#0b080900 78%),linear-gradient(#120b10,#0b0809 74%)}
 .eau{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rivage>:not(.eau){position:relative;z-index:1}
@@ -205,8 +205,11 @@ dialog[open]{animation:pose .22s cubic-bezier(.2,.8,.2,1)}
 .coeur{position:absolute;inset:28.5%;border-radius:50%;overflow:hidden;background:var(--encre);box-shadow:0 0 0 1px #eadfcd38,0 .3rem 1.6rem #000a;display:grid;place-items:center;pointer-events:none}
 .coeur img{width:100%;height:100%;object-fit:cover}
 .coeur span{font:20cqmin/1 var(--titre);padding-bottom:.1em}
-.ecran{width:100%;aspect-ratio:16/9;min-height:200px;background:#000}
-#youtube{position:fixed;z-index:30}
+.cadre{--m:4rem;position:relative}
+.cadre canvas{position:absolute;inset:calc(-1.32*var(--m));width:calc(100% + 2.64*var(--m));height:calc(100% + 2.64*var(--m));pointer-events:none}
+.ecran{width:100%;aspect-ratio:16/9;min-height:200px}
+#youtube{position:fixed;z-index:30;clip-path:inset(0 round 14px)}
+#youtube.glisse{transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),width .5s cubic-bezier(.2,.8,.2,1),height .5s cubic-bezier(.2,.8,.2,1)}
 @media (min-width:761px){.vitrine>#youtube{z-index:12}}
 #youtube>*{width:100%;height:100%;border:0;display:block}
 .titre{display:flex;align-items:flex-start;gap:.6rem;flex:none;margin-top:.8rem}
@@ -269,7 +272,7 @@ input[type=range]::-moz-range-thumb{width:.95rem;height:.95rem;border:0;border-r
 .ouvrir{flex:1;min-width:0;display:flex;align-items:center;gap:.8rem;text-align:left}
 .ouvrir:hover b{color:var(--rouge)}
 .mini .ico svg{width:1.6rem;height:1.6rem}
-.mini .ecran{position:absolute!important;right:var(--bord,0);bottom:calc(100% + .5rem);width:min(100%,356px);background:none;pointer-events:none}
+.mini .cadre{--m:1.9rem;position:absolute!important;right:var(--bord,0);bottom:calc(100% + 1.2rem);width:min(100%,356px);pointer-events:none}
 @media (min-width:761px){.kaion:not(.vitrine)>.mini{display:none}}
 
 /* ---------- la vitrine : ce que voit un visiteur ---------- */
@@ -305,19 +308,18 @@ input[type=range]::-moz-range-thumb{width:.95rem;height:.95rem;border:0;border-r
 .mot{grid-area:1/1;align-self:center;padding:.4rem 0}
 .mot h1{font-size:min(18.6vw,26dvh,17.5rem);letter-spacing:-.045em;line-height:.74;margin-left:-.045em;padding-bottom:.06em;color:#fbf3e6;white-space:nowrap}
 .accroche{font:clamp(1.5rem,2.35vw,2.3rem)/1.32 var(--titre);color:#fbf3e6;max-width:20em;text-wrap:balance;margin-top:clamp(1.1rem,3.6dvh,2.8rem)}
-mark{background:url(/trait.webp) 26% 100%/125% .34em no-repeat;color:inherit;padding-bottom:.1em;-webkit-box-decoration-break:slice;box-decoration-break:slice;animation:souligne 1.1s .5s cubic-bezier(.3,.7,.2,1) backwards}
+mark{background:var(--coup,none) 26% 100%/125% .34em no-repeat;color:inherit;padding-bottom:.1em;-webkit-box-decoration-break:slice;box-decoration-break:slice;animation:souligne 1.1s .5s cubic-bezier(.3,.7,.2,1) backwards}
 @keyframes souligne{from{background-size:0 .34em}}
-.rivage.loved mark{background:linear-gradient(#a8690c,#a8690c) 0 96%/100% .12em no-repeat}
 .gestes{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 2.2rem;margin-top:clamp(.7rem,2.2dvh,1.6rem)}
 .gestes .lien{font:italic 1.35rem/1.3 var(--titre);color:var(--os)}
 .trait{position:relative;isolation:isolate;font:1.45rem/1.2 var(--titre);color:#fff6ea;min-height:3.3rem;padding:.5rem 1.7rem .65rem 1.5rem;margin-left:-.5rem}
-.trait::before{content:"";position:absolute;inset:0;z-index:-1;background:#b5111f;-webkit-mask:url(/pinceau.webp) center/100% 100% no-repeat;mask:url(/pinceau.webp) center/100% 100% no-repeat;transition:transform .25s cubic-bezier(.2,.9,.3,1);transform-origin:0 50%}
-.rivage.loved .trait::before{background:#94600c}
+.trait::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--sang);-webkit-mask:url(/pinceau.webp) center/100% 100% no-repeat;mask:url(/pinceau.webp) center/100% 100% no-repeat;transition:transform .25s cubic-bezier(.2,.9,.3,1);transform-origin:0 50%}
 .trait:hover::before{transform:scale(1.06,1.12)}
 .tige{grid-area:1/2/3/3;align-self:center;justify-self:center;--f:min(47vw,calc(100dvh - 17rem),46rem);width:var(--f);margin-bottom:-1.2rem;container-type:inline-size}
 .tige .fleur{width:100%;position:relative}
 .tige .coeur{inset:27.75%}
-.tige .ecran{width:min(100%,46rem)}
+.tige:has(.cadre){width:47vw;display:grid;place-items:center}
+.tige .cadre{--m:clamp(3rem,6.2vw,7rem);width:min(100% - 1.25*var(--m),(100dvh - 19rem)*1.4,46rem)}
 .lancer{position:absolute;inset:27.75%;border-radius:50%;display:grid;place-items:center}
 .lancer i{width:4.8rem;height:4.8rem;border-radius:50%;background:var(--os);color:#120d0d;display:grid;place-items:center;box-shadow:0 0 2rem #0009;transition:opacity .3s,transform .3s}
 .lancer svg{width:2.3rem;height:2.3rem}
@@ -353,9 +355,6 @@ mark{background:url(/trait.webp) 26% 100%/125% .34em no-repeat;color:inherit;pad
 
 @media (min-width:761px) and (max-height:700px){.bouquet{display:none}.ouverture{--large:52%}}
 @media (min-width:761px) and (max-width:1080px){.flots{flex-direction:column;gap:.5rem}.flots .volume{width:9rem}.bouquet li:nth-child(n+4){display:none}}
-/* la couleur suit la chanson qui joue, même dans l'autre salle */
-.rivage.mine{--braise:#e4303c;--sang:#b5111f}
-
 /* une chanson : ses paroles sur la rive */
 .flots .gestes{flex:none;margin:0}
 .flots:has(.gestes){justify-content:flex-start}
@@ -422,6 +421,9 @@ mark{background:url(/trait.webp) 26% 100%/125% .34em no-repeat;color:inherit;pad
 .legende em{font:italic 1.2rem/1.35 var(--titre);color:var(--rouge)}
 .legende i{color:var(--doux);font-size:.95rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legende .lien{font-size:.92rem;color:var(--doux);text-decoration:underline}
+.plante{--rouge:var(--profond)}
+:root[data-theme=nuit] .plante{--rouge:var(--vif)}
+@media (prefers-color-scheme:dark){:root[data-theme=auto] .plante{--rouge:var(--vif)}}
 .legende a:hover,.plante.actuelle b{color:var(--rouge)}
 .peu{grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr));gap:1.4rem 2.4rem}
 .grande{display:grid;grid-template-columns:minmax(9rem,14rem) minmax(0,1fr);align-items:center;gap:1.2rem;max-width:40rem}
@@ -575,7 +577,8 @@ mark{background:url(/trait.webp) 26% 100%/125% .34em no-repeat;color:inherit;pad
   .tige{--f:min(100vw,max(15rem,calc(100dvh - 27.6rem)));margin:auto auto -1.2rem}
   .mot+.tige{margin-top:-1rem}
   .chant .tige{--f:min(100vw,56dvh)}
-  .tige:has(.ecran){width:100%;margin:auto 0}
+  .tige:has(.cadre){width:100%;margin:auto 0}
+  .tige .cadre{--m:3.4rem;width:100%}
   .vitrine:has(.mini.video) .chant{min-height:0}
   .vitrine:has(.mini.video) .chant .tige{--f:34dvh}
   .bouquet{display:none}
@@ -619,7 +622,7 @@ mark{background:url(/trait.webp) 26% 100%/125% .34em no-repeat;color:inherit;pad
   .kaion:not(.vitrine)>.mini .barre{padding-bottom:.35rem}
   .mini .rive{height:2.3rem}
   .mini .avant{display:none}
-  .mini .ecran{right:.5rem}
+  .mini .cadre{right:.5rem}
   .ecoute{position:fixed;inset:0;z-index:20;transform:translateY(102%);visibility:hidden;transition:transform .38s cubic-bezier(.22,.9,.24,1),visibility 0s .38s;padding:calc(.4rem + var(--haut)) 1.3rem calc(.8rem + var(--bas))}
   .ecoute.ouverte{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.22,.9,.24,1)}
   .fermer{display:grid;margin-left:-.7rem}
@@ -637,3 +640,14 @@ mark{background:url(/trait.webp) 26% 100%/125% .34em no-repeat;color:inherit;pad
 @property --lueur{syntax:"<color>";inherits:true;initial-value:#5a121a}
 @property --nuit{syntax:"<color>";inherits:true;initial-value:#2b0c12}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.teintes{border:0;padding:0;margin:0}
+.teintes>div{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0 .3rem}
+.teintes label{display:block;position:relative}
+.teintes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.teintes span{display:block;width:2.4rem;height:2.4rem;border-radius:50%;background:radial-gradient(circle at 50% 50%,var(--papier) 0 18%,var(--t) 20% 52%,var(--p) 72%);border:3px solid var(--papier);box-shadow:0 0 0 1px var(--filet)}
+.teintes :checked+span{box-shadow:0 0 0 2px var(--texte)}
+.teintes :focus-visible+span{outline:2px solid var(--rouge);outline-offset:4px}
+.ecoute-unique .video{aspect-ratio:16/9;min-height:200px;background:#000}
+.ecoute-unique .video iframe{width:100%;height:100%;border:0;display:block}
+.ecoute-unique progress{width:100%;height:4px;accent-color:var(--rouge)}
+.ecoute-unique .fichier{cursor:pointer;align-self:flex-start}

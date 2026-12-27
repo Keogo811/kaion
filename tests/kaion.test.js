@@ -7,6 +7,8 @@ import { readLyrics, writeLyrics, isTimed, lineAt, mark, guessLanguage, toTransl
 import { clock, length, plain, titleParts } from '../src/shared/format.js';
 
 import { toRomaji, readTokens } from '../src/features/lyrics/kana.js';
+import { tintOf, speciesOf, hueOf, oklch, TINTS } from '../src/features/player/couleurs.js';
+import { dream } from '../src/features/player/reve.js';
 import { motionOf, BANDS, FPS } from '../src/features/import/motion.js';
 import { isOpen, isPublic, showcase, leftovers, usedBy } from '../server/catalogue.js';
 import { receive, toSend, unsent, awaited, already } from '../src/features/sync/merge.js';
@@ -128,6 +130,8 @@ test('visiteur : les chansons des autres passent par YouTube, sans fichier ni pa
   const [seen] = showcase({ tracks: [loved], playlists: [] }).tracks;
   assert.equal(JSON.stringify(seen).includes('secret'), false);
   assert.deepEqual([seen.source, seen.audio_path, seen.cover_path], ['youtube', null, null]);
+  // Le mouvement de sa fleur, lui, voyage : ce ne sont que des niveaux.
+  assert.equal(showcase({ tracks: [{ ...loved, motion_path: 'motion/a-1.bin' }], playlists: [] }).tracks[0].motion_path, 'motiona1bin');
   assert.equal(isOpen({ ...loved, free: true }), true);
   assert.equal(isOpen(base), true); // publié avant les deux salles : une chanson de Keogo
   assert.equal(isOpen({ ...base, published: false }), false);
@@ -192,4 +196,30 @@ test('titres : le nom, puis sa lecture', () => {
   assert.deepEqual(titleParts('白き羽の問い (Shiroki Hane no Toi) — La Question des Plumes Blanches'), ['白き羽の問い', 'Shiroki Hane no Toi — La Question des Plumes Blanches']);
   assert.deepEqual(titleParts('(Éternelle attente 1) (Jap ver)'), ['(Éternelle attente 1) (Jap ver)', '']);
   assert.deepEqual(titleParts('Les Quais'), ['Les Quais', '']);
+});
+
+test('couleurs : choisie, sinon de la pochette, sinon tirée du morceau', () => {
+  assert.equal(tintOf({ id: 'a', tint: 'violet', color: '#ff0000' }), TINTS.violet);
+  assert.ok(Math.abs(hueOf(oklch(0.6, 0.15, 236)).h - 236) < 2);
+  assert.equal(tintOf({ id: 'a', color: '#37434e' }).h, 246);
+  assert.equal(tintOf({ id: 'b', color: '#808080' }), tintOf({ id: 'b' })); // une pochette grise ne dit rien
+  const seen = new Set(Array.from({ length: 40 }, (_, i) => tintOf({ id: `chanson-${i}` }).h));
+  assert.ok(seen.size > 6, `${seen.size} couleurs`);
+  // Le texte clair des boutons reste lisible sur toutes les teintes.
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const [name, t] of Object.entries(TINTS)) {
+    const { css } = speciesOf({ id: name, tint: name });
+    assert.ok(contrast('#fff6ea', css['--sang']) > 4.5, `${name} bouton ${contrast('#fff6ea', css['--sang'])}`);
+    assert.ok(contrast('#0b0809', css['--vif']) > 4.5, `${name} nuit`);
+    assert.ok(contrast('#efe8da', css['--profond']) > 4.5, `${name} jour ${contrast('#efe8da', css['--profond'])}`);
+    assert.ok(t.h >= 0);
+  }
+});
+
+test('rythme rêvé : toujours le même, et il bat', () => {
+  assert.deepEqual([...dream('x', 12.34)], [...dream('x', 12.34)]);
+  const bass = Array.from({ length: 200 }, (_, i) => dream('x', i * 0.05)[0]);
+  assert.ok(Math.max(...bass) > 0.6 && Math.min(...bass) < 0.2);
+  assert.ok(bass.every((v) => v >= 0 && v <= 1));
 });

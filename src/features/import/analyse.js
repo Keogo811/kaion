@@ -2,7 +2,7 @@
 import { L } from '../../shared/lang.js';
 import { motionOf } from './motion.js';
 
-const RATE = 16000;
+export const RATE = 16000;
 const PER_SECOND = 8;
 const MAX_POINTS = 4800; // 10 minutes ; au-delà, le relief est étiré
 
@@ -25,12 +25,13 @@ export function relief(samples, count) {
   return Uint8Array.from(out, (x) => (max ? Math.round((x / max) * 255) : 0));
 }
 
+export const reliefOf = (samples, duration) => b64(relief(samples, Math.max(1, Math.min(MAX_POINTS, Math.round(duration * PER_SECOND)))));
+
 export async function analyse(buffer) {
   const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const audio = await new Ctx(1, 1, RATE).decodeAudioData(buffer);
-  const count = Math.max(1, Math.min(MAX_POINTS, Math.round(audio.duration * PER_SECOND)));
   const samples = audio.getChannelData(0);
-  return { duration: audio.duration, peaks: b64(relief(samples, count)), motion: motionOf(samples, RATE) };
+  return { duration: audio.duration, peaks: reliefOf(samples, audio.duration), motion: motionOf(samples, RATE) };
 }
 
 export function durationOf(blob) {

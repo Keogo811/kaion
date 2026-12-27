@@ -16,7 +16,7 @@ export function receive(local, remote) {
   // L'autre appareil ne connaît pas encore les fichiers envoyés, ou à envoyer, d'ici.
   for (const f of FILES) if (!row[f] && local[f]) { row[f] = local[f]; row.dirty = true; }
   if (local.cover_local && (local.cover_path || null) === (remote.cover_path || null)) Object.assign(row, { cover_local: true, cover_stamp: local.cover_stamp, color: local.color });
-  if (local.motion_local && !row.motion_path) row.motion_local = true;
+  if (local.motion_local && (!row.motion_path || local.motion_stamp)) Object.assign(row, { motion_local: true, motion_stamp: local.motion_stamp });
   if (local.problem && !row.audio_path) row.problem = local.problem;
   return row;
 }
@@ -28,7 +28,7 @@ export function toSend(t, onDevice) {
   const list = [];
   if (t.source === 'file' && !t.audio_path && onDevice.has(t.id)) list.push({ kind: 'audio', field: 'audio_path', stamp: born(t) });
   if (t.cover_local) list.push({ kind: 'covers', field: 'cover_path', stamp: t.cover_stamp || born(t) });
-  if (t.motion_local && !t.motion_path) list.push({ kind: 'motion', field: 'motion_path', stamp: born(t) });
+  if (t.motion_local && (!t.motion_path || t.motion_stamp)) list.push({ kind: 'motion', field: 'motion_path', stamp: t.motion_stamp || born(t) });
   return list;
 }
 

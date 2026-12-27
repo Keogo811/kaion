@@ -2,9 +2,9 @@
 // Calculé une fois, puis lu pendant l'écoute : la fleur vibre juste, même écran verrouillé puis rouvert.
 export const BANDS = 12;
 export const FPS = 20;
-const SIZE = 1024;
+export const SIZE = 1024;
 const MAX_SECONDS = 15 * 60;
-const EDGES = [35, 75, 120, 180, 270, 400, 600, 900, 1350, 2000, 3000, 4700, 7600]; // en hertz
+export const EDGES = [35, 75, 120, 180, 270, 400, 600, 900, 1350, 2000, 3000, 4700, 7600]; // en hertz
 
 function fft(re, im) {
   const n = re.length;
@@ -52,6 +52,11 @@ export function motionOf(samples, rate) {
       raw[b][f] = Math.log10(1e-6 + Math.sqrt(sum / (to - bins[b])));
     }
   }
+  return finish(raw, frames);
+}
+
+/** Met les niveaux bruts (en décades) sur la dynamique propre à chaque bande. */
+export function finish(raw, frames) {
   const out = new Uint8Array(2 + frames * BANDS);
   out[0] = BANDS;
   out[1] = FPS;

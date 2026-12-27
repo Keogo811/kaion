@@ -110,7 +110,7 @@ export async function addTrack(data, audio, cover, motion) {
   const row = {
     id: crypto.randomUUID(), title: L('Untitled', 'Sans titre'), artist: '', album: '', source: 'file', youtube_id: null,
     audio_path: null, cover_path: null, mime: null, size: null, duration: null, color: null, peaks: null,
-    lyrics: '', language: null, translations: {}, tags: [], favorite: false, published: false, kind: null, genre: '', free: false, romaji: null, motion_path: null, origin: null, plays: 0, played_at: null, created_at: now, updated_at: now, deleted: false,
+    lyrics: '', language: null, translations: {}, tags: [], favorite: false, published: false, kind: null, genre: '', free: false, tint: null, romaji: null, motion_path: null, origin: null, plays: 0, played_at: null, created_at: now, updated_at: now, deleted: false,
     ...data, dirty: true,
   };
   if (audio) {

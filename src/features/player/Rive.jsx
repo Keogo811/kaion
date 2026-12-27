@@ -1,10 +1,36 @@
 // Les morceaux communs aux trois lecteurs : la scène du visiteur, le panneau et la petite barre.
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Icon from '../../shared/Icon';
 import { L } from '../../shared/lang';
 import { clock } from '../../shared/format';
 import { usePlayer, player, play, toggle, step, seek, playList, toggleShuffle, cycleRepeat } from './engine';
 import { useRivage } from './rivage';
+import { speciesOf } from './couleurs';
+
+/** Le trait de pinceau, reteint à la couleur de la chanson. */
+const strokes = new Map();
+function useStroke(color) {
+  const [url, setUrl] = useState(strokes.get(color));
+  useEffect(() => {
+    if (strokes.has(color)) { setUrl(strokes.get(color)); return undefined; }
+    let live = true;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [img.width, img.height];
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = color;
+      g.fillRect(0, 0, c.width, c.height);
+      strokes.set(color, `url(${c.toDataURL()})`);
+      if (live) setUrl(strokes.get(color));
+    };
+    img.src = '/trait.webp';
+    return () => { live = false; };
+  }, [color]);
+  return url;
+}
 
 /* Le morceau que l'on voit déjà en grand : la petite barre n'a pas à le répéter. */
 let shown = null;
@@ -16,6 +42,8 @@ export function Rivage({ track, stage = '', as: Tag = 'section', main = false, c
   const host = useRef(null);
   const sea = useRef(null);
   useRivage(host, sea, track, stage);
+  const { css } = speciesOf(track);
+  const stroke = useStroke(css['--sang']);
   useEffect(() => {
     if (!main) return undefined;
     // Une vidéo doit rester visible en entier ; pour le reste, il suffit de voir la rive.
@@ -24,7 +52,7 @@ export function Rivage({ track, stage = '', as: Tag = 'section', main = false, c
     eye.observe(el);
     return () => { eye.disconnect(); show(null); };
   }, [main, stage, track.id]);
-  return <Tag ref={host} className={`rivage ${track.kind === 'loved' ? 'loved' : 'mine'} ${className}`} {...rest}><canvas ref={sea} className="eau" aria-hidden="true" />{children}</Tag>;
+  return <Tag ref={host} className={`rivage ${className}`} {...rest} style={{ ...css, '--coup': stroke }}><canvas ref={sea} className="eau" aria-hidden="true" />{children}</Tag>;
 }
 
 /** La rive est la barre de lecture. Un vrai curseur la recouvre : souris, doigt et clavier marchent tout seuls. */

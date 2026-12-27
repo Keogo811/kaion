@@ -61,7 +61,9 @@ export function Flots({ track, onQueue, onPlay, heading: H = 'h2', link }) {
     <div className="flots">
       <div className="dit">
         <H lang={guessLanguage(name) === 'ja' ? 'ja' : undefined}>{link ? <a href={`#/song/${track.id}`}>{name}</a> : name}</H>
-        <p>{reading && <b>{reading}</b>}<span>{track.artist}{track.artist ? ', ' : ''}<Time track={track} /></span></p>
+        <p>{reading && <b>{reading}</b>}<span>{track.artist}{track.artist ? ', ' : ''}<Time track={track} /></span>
+          {track.lyrics && <a className="lien vers-paroles" href={`#/song/${track.id}`} onClick={link ? undefined : (e) => { e.preventDefault(); document.querySelector('.chant .texte')?.scrollIntoView({ behavior: 'smooth' }); }}>{L('Lyrics', 'Paroles')}</a>}</p>
+        {track.source === 'youtube' && !track.motion_path && <p className="remarque">{L('YouTube doesn’t let a site read its sound, so this flower follows an imagined rhythm, not the music.', 'YouTube ne laisse pas un site lire son son : cette fleur suit un rythme imaginé, pas la musique.')}</p>}
       </div>
       {onPlay ? (
         // Une autre chanson joue : ses commandes sont dans la petite barre, ici on propose celle-ci.

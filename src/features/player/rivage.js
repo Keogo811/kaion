@@ -53,8 +53,8 @@ export function useRivage(host, sea, track, stage) {
       key = '';
     }
 
-    function bloom(dt, now, f, live) {
-      const { bands, bass } = f;
+    /** `live` : le son joue ; `flow` : ce qu'il en reste, de 1 à 0, après une pause. */
+    function bloom(dt, now, { bands, bass }, live, flow) {
       const line = colors.tip;
       c = sheet;
       c.setTransform(D, 0, 0, D, 0, 0);
@@ -87,7 +87,7 @@ export function useRivage(host, sea, track, stage) {
           if (played) { c.strokeStyle = colors.run[Math.floor(s.x * 24)]; c.fillStyle = c.strokeStyle; }
           s.up += (1 - s.up) * Math.min(1, dt * (1.2 + 2.5 * s.p));
           const near = Math.max(0, 1 - Math.abs(s.x - now) * 16);
-          const sound = live ? bands[(i * 5) % 12] : 0;
+          const sound = flow ? bands[(i * 5) % 12] : 0;
           const h = (bank * 0.09 + bank * 0.68 * s.v * (0.9 + 0.1 * s.p)) * s.up + sound * bank * (0.13 + 0.24 * near);
           const x = s.x * W;
           const wind = Math.sin(clock * 0.8 + s.x * 9 + s.p) * (0.06 + 0.06 * bass) + (s.p - 0.5) * 0.16 + sound * 0.05 * Math.sin(clock * 28 + i);
@@ -109,7 +109,7 @@ export function useRivage(host, sea, track, stage) {
       const glow = c.createRadialGradient(gx, Y, 0, gx, Y, reach);
       glow.addColorStop(0, `${line}cc`);
       glow.addColorStop(1, `${line}00`);
-      c.globalAlpha = live ? 0.5 + 0.5 * bass : 0.28;
+      c.globalAlpha = 0.28 + flow * 0.22 + 0.5 * bass;
       c.fillStyle = glow;
       c.fillRect(gx - reach, Y - reach, reach * 2, reach);
       c = sheet;
@@ -207,19 +207,20 @@ export function useRivage(host, sea, track, stage) {
       const mine = p.id === track.id;
       const f = sense(ms);
       const live = mine && f.live;
-      if (ms - last < (live ? pace : 45)) return;
+      const flow = mine && f.awake && !still ? f.flow : 0;
+      if (ms - last < (flow || petals.length || rings.length ? pace : 45)) return;
       const now = mine ? f.at : 0;
       const next = now.toFixed(3);
       if (still && next === key) return;
       key = next;
       const dt = Math.min(0.1, (ms - last) / 1000);
       last = ms;
-      if (!still) clock += dt * (live ? 1 : 0.8);
+      if (!still) clock += dt * (0.8 + 0.2 * flow);
       const calm = live && !still;
       if (calm && f.hit > 0.2 && rings.length < 20) rings.push({ x: flower ? flower.x : now * W, r: 30, a: 0.55 * f.hit, big: true });
       const begin = performance.now();
-      bloom(dt, now, calm ? f : { bands: f.bands, bass: 0 }, calm);
-      pour(dt, calm ? f.bass : 0);
+      bloom(dt, now, { bands: f.bands, bass: flow ? f.bass : 0 }, calm, flow);
+      pour(dt, flow ? f.bass : 0);
       // Si l'appareil peine, l'eau est peinte en tranches plus larges, puis moins souvent.
       cost += (performance.now() - begin - cost) * 0.05;
       if (cost > 9) { if (step < 9) step += 2; else pace = 60; cost = 4; }

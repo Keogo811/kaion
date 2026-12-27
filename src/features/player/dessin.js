@@ -36,7 +36,7 @@ export function shapeOf(track, count) {
  *     bands (12 niveaux), bass, kick, fine (pas du tracé des pétales), rest (opacité des étamines à venir)
  */
 export function paint(ctx, S, o) {
-  const { shape, at = 0, open, clock = 0, colors, pale, bands, bass = 0, kick = 0, fine = 40, rest = 0.42 } = o;
+  const { shape, at = 0, open, clock = 0, colors, pale, bands, bass = 0, kick = 0, fine = 40, rest = 0.42, near: lit = 1 } = o;
   const u = S / 1000;
   const count = shape.length;
   ctx.clearRect(0, 0, S, S);
@@ -93,7 +93,7 @@ export function paint(ctx, S, o) {
     const pos = (fold > 1 ? 2 - fold : fold) * 11;
     const low = Math.floor(pos);
     const sound = bands ? bands[low] * (1 - pos + low) + bands[Math.min(11, low + 1)] * (pos - low) : 0;
-    const near = bands ? Math.max(0, 1 - Math.abs(t - at) * 26) : 0;
+    const near = bands ? lit * Math.max(0, 1 - Math.abs(t - at) * 26) : 0;
     const h = (52 + 172 * shape[i]) * (0.42 + 0.58 * open) * (0.94 + 0.13 * near) * u + sound ** 1.25 * (104 + 46 * shape[i]) * u;
     const curl = (0.17 + 0.13 * shape[i]) * open + Math.sin(clock * 0.9 + i * 0.5) * 0.01 + sound * 0.042 * Math.sin(clock * 32 + i * 2.3);
     const played = t <= at;

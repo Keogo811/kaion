@@ -2,7 +2,7 @@
 // Tout part d'une seule teinte, en OKLCH : clair et foncé restent lisibles quelle que soit la couleur.
 export const TINTS = {
   red: { h: 22 }, coral: { h: 42 }, gold: { h: 80 }, lime: { h: 122 }, jade: { h: 158 }, teal: { h: 192 },
-  azure: { h: 236 }, indigo: { h: 268 }, violet: { h: 298 }, magenta: { h: 330 }, rose: { h: 4 }, white: { h: 80, c: 0.12 },
+  azure: { h: 236 }, indigo: { h: 268 }, violet: { h: 298 }, magenta: { h: 330 }, rose: { h: 4 }, white: { h: 262, c: 0.26 },
 };
 const DRAWN = ['coral', 'jade', 'azure', 'violet', 'magenta', 'teal', 'indigo', 'gold', 'lime', 'rose'];
 

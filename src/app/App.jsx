@@ -165,7 +165,7 @@ export default function App() {
     <div className={`kaion${sheet ? ' lecteur-ouvert' : ''}${owner ? '' : ' vitrine'}`}>
       {owner && <Nav route={route} arg={arg} />}
       <main className="page" ref={page} inert={sheet || undefined}>
-        {!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} ink={['', 'loved', 'song'].includes(route)} />}
+        {!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} ink={['', 'loved', 'song', 'owner'].includes(route)} />}
         {owner && ready && route !== 'owner' && <SyncNote />}
         {(ready || (!owner && ['', 'loved'].includes(route))) && <Page route={route} arg={arg} owner={owner} onQueue={onQueue} />}
         {!owner && <Foot />}

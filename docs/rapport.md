@@ -1,7 +1,7 @@
 # Rapport de projet — Kaion
 ### Un lieu pour mes chansons, et le lecteur de musique que je voulais
 
-*Version du 27 décembre 2026, après l'arc 5.0.*
+*Version du 27 décembre 2026, après l'arc 5.1.*
 
 ---
 
@@ -44,6 +44,7 @@ L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un ly
 | 27 décembre 2026 | 3.1 et 3.2 | Synchronisation fiable, publication simplifiée, README et rapport. |
 | 27 décembre 2026 | 4.0 | La rive la nuit : le site des visiteurs et le lecteur reprennent le décor né sur mon portfolio. |
 | 27 décembre 2026 | 5.0 | Une couleur par chanson, vidéo YouTube au cœur de la fleur, vibration plus sensible. |
+| 28 décembre 2026 | 5.1 | Pause en douceur, porte du jardin pour le propriétaire, note sur le rythme imaginé. |
 
 La numérotation des arcs repart de 1.0 avec la refonte. Celle-ci a été développée avec Claude, un assistant IA d'Anthropic ; les chansons, la direction et les choix sont de Keogo.
 
@@ -76,7 +77,8 @@ Le système repose sur **huit briques** :
 - **Le lecteur suit le visiteur.** Dès que la scène n'est plus à l'écran, une petite rive reste en bas de page.
 - **Une couleur par chanson.** Elle vient de la pochette, ou d'un choix dans la fiche. L'eau, la lumière et les boutons la suivent.
 - **La nuit par défaut**, le jour en un clic pour le jardin, anglais ou français.
-- **Un retour depuis « Owner »** : un visiteur qui s'égare sur la page de connexion peut revenir aux chansons.
+- **La porte du jardin** : la page « Owner » a sa propre nuit, sous la lune. Une fleur blanche fermée s'ouvre à mesure qu'on tape le mot de passe. Un visiteur qui s'y égare peut revenir aux chansons.
+- **Dire ce qui est inventé.** Quand une fleur suit un rythme imaginé, une note l'explique au visiteur.
 - **Rien à modifier.** Le visiteur ne reçoit que les morceaux publiés, et aucun bouton de gestion.
 
 ### 3.2. La bibliothèque du propriétaire (`src/features/library`)
@@ -226,7 +228,7 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 
 **Problème :** un site plus vivant, sans submerger le visiteur ni gêner la concentration.
 
-**Solution :** le mouvement appartient à la musique. Au repos, la fleur respire lentement ; elle ne s'anime vraiment qu'à l'écoute. Si l'appareil demande moins d'animations, elle reste immobile, et sur un appareil lent une image sur deux est dessinée.
+**Solution :** le mouvement appartient à la musique. Au repos, la fleur respire lentement ; elle ne s'anime vraiment qu'à l'écoute. À la pause, elle finit de vibrer et se referme lentement. Si l'appareil demande moins d'animations, elle reste immobile, et sur un appareil lent une image sur deux est dessinée.
 
 ### 5.8. Publier trop compliqué
 

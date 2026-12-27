@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { initial } from '../../shared/format';
 import { useCover } from '../library/covers';
 import { player } from '../player/engine';
-import { sense } from '../player/vibration';
+import { sense, spring } from '../player/vibration';
 import { paint, shapeOf, speciesOf } from '../player/dessin';
 
 const ease = (x) => 1 - (1 - x) ** 3;
@@ -20,11 +20,14 @@ export default function Fleurette({ track, order = 0 }) {
     const ctx = c.getContext('2d');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let [seen, near, wake, frame, last, open, clock, grown] = [false, false, 0, 0, 0, still ? 0.8 : 0, 0, still];
+    const petals = spring(open, 6);
     const tick = (now) => {
       frame = 0;
       if (!seen || !c.width) return;
-      const live = player().id === track.id && player().playing;
-      const slow = live && now - last < 24;
+      const mine = player().id === track.id;
+      const live = mine && player().playing;
+      const awake = live || (mine && sense(now).awake);
+      const slow = awake && now - last < 24;
       if (!slow) {
         const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
         last = now;
@@ -32,17 +35,18 @@ export default function Fleurette({ track, order = 0 }) {
           const x = Math.max(0, Math.min(1, (now - wake) / 1100));
           open = 0.8 * ease(x);
           grown = x === 1;
-        } else open += ((live || near ? 1 : 0.8) - open) * Math.min(1, dt * 6);
-        if (!still && (live || near)) clock += dt;
-        const f = live && !still ? sense(now) : null;
+          petals.set(open);
+        } else open = petals.to(live || near ? 1 : 0.8, dt, live || near ? 6 : 2.6);
+        if (!still && (awake || near)) clock += dt;
+        const f = awake && !still ? sense(now) : null;
         const pale = getComputedStyle(c).getPropertyValue('--texte').trim();
         paint(ctx, c.width, {
           shape, open, clock, colors, pale, fine: 16, rest: 0.5, weight: 1.5,
-          at: live || player().id === track.id ? sense(now).at : 0, ...(f ? { bands: f.bands, bass: f.bass, kick: f.kick } : {}),
+          at: mine ? sense(now).at : 0, ...(f ? { bands: f.bands, bass: f.bass, kick: f.kick, near: f.flow } : {}),
         });
       }
       // On ne redessine que ce qui bouge.
-      if (live || near || !grown || Math.abs(open - 0.8) > 0.004) run();
+      if (awake || near || !grown || Math.abs(open - 0.8) > 0.004) run();
     };
     const run = () => { if (!frame) frame = requestAnimationFrame(tick); };
     const eye = new IntersectionObserver(([e]) => {

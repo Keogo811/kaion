@@ -2,7 +2,7 @@
 // et les étamines poussent tout autour. La vidéo elle-même n'est jamais couverte.
 import { useEffect, useMemo, useRef } from 'react';
 import { player } from './engine';
-import { sense, useVibration } from './vibration';
+import { sense, spring, useVibration } from './vibration';
 import { shapeOf, speciesOf } from './dessin';
 import { useCover } from '../library/covers';
 
@@ -55,6 +55,7 @@ export default function Cadre({ track }) {
     let [W, H, M, P, D, count] = [0, 0, 0, 0, 1, 0]; // écran, longueur des étamines, marge du dessin, finesse, nombre d'étamines
     let [frame, last, born, clock, open, key] = [0, performance.now(), 0, 0, still ? 0.8 : 0, ''];
     let [waves, dust] = [[], []];
+    const petals = spring(open, 3);
     let halo = null;
     /** L'image de la vidéo, floue, étalée derrière le cadre : elle éclaire la nuit autour d'elle. */
     const light = (img) => {
@@ -83,7 +84,8 @@ export default function Cadre({ track }) {
       const mine = player().id === track.id;
       const f = sense(now);
       const live = mine && f.live && !still;
-      if (!W || now - last < (live ? 0 : 40)) return;
+      const awake = mine && f.awake && !still;
+      if (!W || now - last < (awake || waves.length || dust.length || Math.abs(open - 0.55) > 0.01 ? 0 : 40)) return;
       born ||= now;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -91,9 +93,9 @@ export default function Cadre({ track }) {
       const next = `${at.toFixed(3)}|${W}|${Boolean(poster.current)}`;
       if (still && next === key) return;
       key = next;
-      if (!still) { clock += dt; open += ((live ? 1 : 0.55) - open) * Math.min(1, dt * 2.4); }
+      if (!still) { clock += dt; open = petals.to(live ? 1 : 0.55, dt, live ? 4.5 : 1.75); }
       const bloom = still ? 1 : ease(Math.min(1, (now - born) / 1300)); // du rond de la fleur au rectangle
-      const [bass, kick] = live ? [f.bass, f.kick] : [0, 0];
+      const [bass, kick] = awake ? [f.bass, f.kick] : [0, 0];
       const round = Math.min(W, H) * (0.5 - 0.3 * bloom);
       const w = H + (W - H) * bloom;
       const beat = 1 + 0.012 * kick;
@@ -110,7 +112,7 @@ export default function Cadre({ track }) {
       }
       // Les pétales s'enroulent derrière l'écran.
       PETALS.forEach((t0, p) => {
-        const voice = live ? f.bands[3 + (p % 6)] : 0;
+        const voice = awake ? f.bands[3 + (p % 6)] : 0;
         const side = p % 2 ? 1 : -1;
         const [bx, by, nx, ny] = edge(t0 + Math.sin(clock * 0.35 + p) * 0.004, w, H, round);
         const [tx, ty] = [-ny, nx];
@@ -145,8 +147,8 @@ export default function Cadre({ track }) {
         const fold = ((t * 4) % 1) * 2;
         const pos = (fold > 1 ? 2 - fold : fold) * 11;
         const low = Math.floor(pos);
-        const sound = live ? f.bands[low] * (1 - pos + low) + f.bands[Math.min(11, low + 1)] * (pos - low) : 0;
-        const near = live ? Math.max(0, 1 - Math.abs(t - at) * 40) : 0;
+        const sound = awake ? f.bands[low] * (1 - pos + low) + f.bands[Math.min(11, low + 1)] * (pos - low) : 0;
+        const near = awake ? f.flow * Math.max(0, 1 - Math.abs(t - at) * 40) : 0;
         const long = M * ((0.16 + 0.34 * v) * (0.4 + 0.6 * open) + 0.4 * sound ** 1.25 + 0.12 * near);
         const lean = long * ((0.2 + 0.25 * v) * open + 0.05 * Math.sin(clock * 0.9 + i * 0.5) + sound * 0.16 * Math.sin(clock * 32 + i * 2.3));
         const [ex, ey] = [bx + nx * long - ny * lean, by + ny * long + nx * lean];

@@ -33,7 +33,7 @@ export function useVibration() {
 }
 
 const BANDS = 12;
-export const feel = { bands: new Float32Array(BANDS), bass: 0, kick: 0, hit: 0, at: 0, live: false };
+export const feel = { bands: new Float32Array(BANDS), bass: 0, kick: 0, hit: 0, at: 0, live: false, flow: 0, awake: false };
 let last = 0;
 let slow = 0;
 let calm = 0;
@@ -50,6 +50,8 @@ export function sense(now) {
   const t = find(id);
   feel.live = playing && !waiting;
   feel.at = duration ? Math.min(1, time / duration) : 0;
+  // La présence du son : elle vient vite et s'en va doucement, comme une corde qu'on laisse sonner.
+  feel.flow += ((feel.live ? 1 : 0) - feel.flow) * Math.min(1, dt * (feel.live ? 5 : 1.5));
   const m = cache.get(id);
   let target = null;
   if (feel.live && m) {
@@ -67,7 +69,7 @@ export function sense(now) {
   for (let b = 0; b < BANDS; b++) {
     // Les sons faibles comptent aussi : la courbe les remonte sans écraser les forts.
     const to = target ? Math.min(1, 1.12 * target(b) ** 0.78) : 0;
-    const speed = to > feel.bands[b] ? 48 : 12; // monte d'un coup, retombe vite pour laisser voir le suivant
+    const speed = to > feel.bands[b] ? 48 : feel.live ? 12 : 1.7; // monte d'un coup, retombe vite pour laisser voir le suivant
     feel.bands[b] += (to - feel.bands[b]) * Math.min(1, dt * speed);
   }
   feel.bass = (feel.bands[0] + feel.bands[1] + feel.bands[2]) / 3;
@@ -77,6 +79,13 @@ export function sense(now) {
   calm = Math.max(0, calm - dt);
   feel.hit = 0;
   if (feel.live && rise > 0.11 && calm === 0) { feel.hit = Math.min(1, rise * 3); feel.kick = Math.max(feel.kick, feel.hit); calm = 0.17; }
-  feel.kick *= Math.exp(-dt * 6);
+  feel.kick *= Math.exp(-dt * (feel.live ? 6 : 2.2));
+  feel.awake = feel.live || feel.flow > 0.012;
   return feel;
+}
+
+/** Un ressort sans rebond : il part et arrive en douceur. `w` : sa vivacité. */
+export function spring(value, w) {
+  let speed = 0;
+  return { get value() { return value; }, set(v) { value = v; speed = 0; }, to(target, dt, pace = w) { speed += (pace * pace * (target - value) - 2 * pace * speed) * dt; value += speed * dt; return value; } };
 }

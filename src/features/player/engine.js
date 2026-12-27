@@ -341,7 +341,7 @@ export function play() {
 }
 export function pause() {
   request++; // annule un démarrage encore en route
-  set({ playing: false, waiting: false });
+  set({ time: exactTime(), playing: false, waiting: false });
   if (onYouTube()) yt?.pauseVideo?.(); else audio.pause();
   remember();
   session();

@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { initial } from '../../shared/format';
 import { player, seek } from './engine';
-import { sense, useVibration } from './vibration';
+import { sense, spring, useVibration } from './vibration';
 import { paint, shapeOf, speciesOf } from './dessin';
 
 const TAU = Math.PI * 2;
 const COUNT = 108;
 
-export default function Fleur({ track, cover, interactive = true }) {
+/** `mood` : une référence { open, kick } quand la fleur suit autre chose que la musique. */
+export default function Fleur({ track, cover, interactive = true, mood }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const heart = useRef(null);
@@ -21,7 +22,8 @@ export default function Fleur({ track, cover, interactive = true }) {
     const c = canvas.current;
     const ctx = c.getContext('2d');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let open = still ? 0.62 : 0.04;
+    const petals = spring(still ? 0.62 : 0.04, 3);
+    let open = petals.value;
     let clock = 0;
     let frame;
     let last = performance.now();
@@ -45,22 +47,23 @@ export default function Fleur({ track, cover, interactive = true }) {
       const mine = player().id === track.id;
       const f = sense(now);
       const live = mine && f.live;
+      const awake = mine && f.awake; // le son s'est arrêté, la fleur finit de vibrer
       // Au repos, elle respire à petite vitesse ; sur un appareil lent, une image sur deux.
-      const wait = live ? (cost > 9 ? 30 : 0) : 60;
+      const wait = awake || mood || waves.length || pollen.length || Math.abs(open - 0.62) > 0.01 ? (cost > 9 ? 30 : 0) : 60;
       if (!c.width || now - drawn < wait) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       drawn = now;
       const at = mine ? f.at : 0;
-      open += ((live ? 1 : 0.62) - open) * Math.min(1, dt * (open < 0.55 ? 1.6 : 3));
-      if (!still) clock += dt * (live ? 1 : 0.8);
+      open = petals.to(mood ? mood.current.open : live ? 1 : 0.62, dt, live ? 5 : mood ? 4 : 1.75);
+      if (!still) clock += dt * (mine ? 0.8 + 0.2 * f.flow : 0.8);
       const next = `${at.toFixed(4)}|${open.toFixed(3)}|${c.width}`;
       if (still && next === key) return;
       key = next;
       const begin = performance.now();
-      paint(ctx, c.width, { shape, at, open, clock, colors, pale, ...(live && !still ? { bands: f.bands, bass: f.bass, kick: f.kick } : {}) });
+      paint(ctx, c.width, { shape, at, open, clock, colors, pale, ...(awake && !still ? { bands: f.bands, bass: f.bass, kick: f.kick, near: f.flow } : mood ? { kick: (mood.current.kick *= Math.exp(-dt * 6)) } : {}) });
       if (!still) breathe(ctx, c.width / 1000, dt, live ? f : null);
-      if (heart.current) heart.current.style.transform = live && !still ? `scale(${(1 + 0.085 * f.kick + 0.03 * f.bass).toFixed(4)})` : '';
+      if (heart.current) heart.current.style.transform = awake && !still ? `scale(${(1 + 0.085 * f.kick + 0.03 * f.bass).toFixed(4)})` : '';
       cost += (performance.now() - begin - cost) * 0.05;
     }
 

@@ -15,3 +15,9 @@ export const songs = (n) => (n === 0 ? L('No songs', 'Aucun morceau') : n === 1 
 export const weight = (b) => (b > 1e9 ? `${(b / 1e9).toFixed(1).replace('.', L('.', ','))} ${L('GB', 'Go')}` : `${Math.round(b / 1e6)} ${L('MB', 'Mo')}`);
 export const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const initial = (title) => (title.match(/[\p{L}\p{N}]/u) || ['K'])[0].toUpperCase();
+
+/** « 威亜大神の産声 (Ia-Ōkami no Ubugoe) » : le titre, puis sa lecture en plus petit. */
+export function titleParts(title) {
+  const m = title.match(/^([^()]+?)\s*\(([^()]+)\)\s*(?:[—–-]\s*(.+))?$/);
+  return m ? [m[1], [m[2], m[3]].filter(Boolean).join(' — ')] : [title, ''];
+}

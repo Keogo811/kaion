@@ -23,10 +23,10 @@ const incoming = new URLSearchParams(location.search);
 let shared = [incoming.get('url'), incoming.get('text'), incoming.get('title')].filter(Boolean).join(' ').match(/https?:\/\/\S+/)?.[0] || '';
 if (shared) history.replaceState(null, '', '/#/add');
 
-function Page({ route, arg, owner }) {
-  if (route === 'song') return <SongPage key={arg} id={arg} />;
+function Page({ route, arg, owner, onQueue }) {
+  if (route === 'song') return <SongPage key={arg} id={arg} onQueue={onQueue} />;
   if (route === 'owner') return <Login />;
-  if (!owner) return route === 'playlist' ? <PublicPlaylist id={arg} /> : <Showcase room={route === 'loved' ? 'loved' : 'mine'} />;
+  if (!owner) return route === 'playlist' ? <PublicPlaylist id={arg} /> : <Showcase room={route === 'loved' ? 'loved' : 'mine'} onQueue={onQueue} />;
   if (route === 'favourites') return <Favorites />;
   if (route === 'published') return <Published />;
   if (route === 'artists') return <Artists />;
@@ -86,7 +86,8 @@ export default function App() {
   const here = useRef('');
   here.current = route === 'playlist' ? arg : '';
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  // Chez les visiteurs, c'est la nuit, sauf s'ils demandent le jour.
+  useEffect(() => { document.documentElement.dataset.theme = !owner && theme === 'auto' ? 'nuit' : theme; }, [theme, owner]);
   useEffect(() => { page.current?.scrollTo(0, 0); if (route !== 'add') shared = ''; }, [hash, route]);
 
   // Le bouton retour du téléphone referme le lecteur au lieu de quitter la page.
@@ -95,13 +96,18 @@ export default function App() {
     addEventListener('popstate', back);
     return () => removeEventListener('popstate', back);
   }, []);
-  const openSheet = () => { history.pushState({ lecteur: true }, ''); setSheet(true); };
+  const [start, setStart] = useState(null);
+  const openSheet = (tab) => { setStart(tab || null); history.pushState({ lecteur: true }, ''); setSheet(true); };
+  const onQueue = () => openSheet('queue');
+  // Sur grand écran, un visiteur retrouve la chanson sur sa page ; ailleurs, le lecteur s'ouvre.
+  const onOpen = (t) => { if (!owner && matchMedia('(min-width: 761px)').matches) location.hash = `#/song/${t.id}`; else openSheet(); };
   const closeSheet = () => { if (history.state?.lecteur) history.back(); else setSheet(false); };
 
   useEffect(() => {
     const target = () => (playlist(here.current) ? here.current : undefined);
     const typing = (e) => e.target.closest?.('input:not([type=range]), textarea, select, dialog');
     const keys = (e) => {
+      if (e.key === 'Escape' && history.state?.lecteur) { history.back(); return; }
       if (typing(e) || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
       const p = player();
       if (e.key === '/') { e.preventDefault(); document.getElementById('recherche')?.focus(); return; }
@@ -158,9 +164,14 @@ export default function App() {
   return (
     <div className={`kaion${sheet ? ' lecteur-ouvert' : ''}${owner ? '' : ' vitrine'}`}>
       {owner && <Nav route={route} arg={arg} />}
-      <main className="page" ref={page} inert={sheet || undefined}>{!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} />}{owner && ready && route !== 'owner' && <SyncNote />}{ready && <Page route={route} arg={arg} owner={owner} />}{!owner && <Foot />}</main>
-      <Panel open={sheet} onClose={closeSheet} />
-      <MiniPlayer onOpen={openSheet} />
+      <main className="page" ref={page} inert={sheet || undefined}>
+        {!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} ink={['', 'loved', 'song'].includes(route)} />}
+        {owner && ready && route !== 'owner' && <SyncNote />}
+        {(ready || (!owner && ['', 'loved'].includes(route))) && <Page route={route} arg={arg} owner={owner} onQueue={onQueue} />}
+        {!owner && <Foot />}
+      </main>
+      <Panel open={sheet} start={start} onClose={closeSheet} />
+      <MiniPlayer onOpen={onOpen} />
       <YouTubeStage />
       <div className="avis" aria-live="polite">
         {busy && <p className="import"><span>{L(`${imports.done + 1} of ${imports.total}`, `${imports.done + 1} sur ${imports.total}`)}</span>{imports.name}<progress max={imports.total} value={imports.done} /></p>}

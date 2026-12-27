@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import Dialog from '../../shared/Dialog';
 import { L } from '../../shared/lang';
-import { useStore, editTrack, deleteTrack, addPlaylist, addToPlaylist, editPlaylist, dropAudio, toast } from './store';
+import { useStore, editTrack, deleteTrack, addPlaylist, addToPlaylist, editPlaylist, dropAudio, openPublish, toast } from './store';
 import { enqueue, forget } from '../player/engine';
 import { keepOffline } from '../sync/sync';
 import { prepareCover } from '../import/analyse';
-import PublishForm, { isWaiting } from './Publish';
+import { isWaiting } from './guess';
+import { explain } from '../../shared/api';
 import { genreNames, genreLabel, genreKey } from '../../shared/genres';
 import LyricsEditor from '../lyrics/LyricsEditor';
 import { share } from '../public/share';
@@ -76,12 +77,11 @@ export default function TrackDialog({ id, playlistId, onClose }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
   const item = (label, fn, className) => <li><button type="button" className={className} onClick={fn}>{label}</button></li>;
-  const titles = { playlist: L('Add to a playlist', 'Ajouter à une playlist'), publish: L('On the site', 'Sur le site') };
+  const titles = { playlist: L('Add to a playlist', 'Ajouter à une playlist') };
   return (
     <Dialog title={titles[step] || track.title} onClose={onClose}>
       {step === 'edit' && <Edit track={track} onClose={onClose} />}
       {step === 'playlist' && <PlaylistPicker ids={[id]} onDone={onClose} />}
-      {step === 'publish' && <PublishForm tracks={[track]} onDone={onClose} />}
       {step === 'delete' && (
         <div className="fiche">
           <p>{track.source === 'youtube' ? L('The link will disappear from all your devices.', 'Le lien disparaîtra de tous tes appareils.') : L('The file will disappear from all your devices. This can’t be undone.', 'Le fichier disparaîtra de tous tes appareils. On ne peut pas revenir en arrière.')}</p>
@@ -96,8 +96,8 @@ export default function TrackDialog({ id, playlistId, onClose }) {
           {item(L('Add to a playlist', 'Ajouter à une playlist'), () => setStep('playlist'))}
           {playlist && item(L(`Remove from “${playlist.name}”`, `Retirer de «\u00a0${playlist.name}\u00a0»`), then(() => editPlaylist(playlistId, { track_ids: playlist.track_ids.filter((t) => t !== id) })))}
           {track.published
-            ? <>{item(L('How it appears on the site', 'Son affichage sur le site'), () => setStep('publish'))}{item(L('Copy its public link', 'Copier son lien public'), then(() => share(track)))}{item(L('Remove from the public site', 'Retirer du site public'), then(() => editTrack(id, { published: false })))}</>
-            : item(L('Publish on the site', 'Publier sur le site'), () => setStep('publish'))}
+            ? <>{isWaiting(track) && item(L('Add its YouTube link', 'Ajouter son lien YouTube'), then(() => openPublish([id], 'links')))}{item(L('How it appears on the site', 'Son affichage sur le site'), then(() => openPublish([id])))}{item(L('Copy its public link', 'Copier son lien public'), then(() => share(track)))}{item(L('Remove from the public site', 'Retirer du site public'), then(() => editTrack(id, { published: false })))}</>
+            : item(L('Publish on the site', 'Publier sur le site'), then(() => openPublish([id])))}
           <li><a href={`#/song/${id}`} onClick={onClose}>{L('Open its page', 'Ouvrir sa page')}</a></li>
           {item(L('Edit details and cover', 'Modifier la fiche et la pochette'), () => setStep('edit'))}
           {item(L('Lyrics, translation, romaji', 'Paroles, traduction, romaji'), () => setStep('lyrics'))}
@@ -110,7 +110,7 @@ export default function TrackDialog({ id, playlistId, onClose }) {
         </ul>
       )}
       {step === 'menu' && isWaiting(track) && <p className="aide">{L('Visitors can’t see it yet: it needs a YouTube link.', 'Les visiteurs ne le voient pas encore : il lui faut un lien YouTube.')}</p>}
-      {step === 'menu' && track.problem && <p className="aide">{track.problem}</p>}
+      {step === 'menu' && track.problem && <p className="aide">{explain(track.problem)}</p>}
     </Dialog>
   );
 }

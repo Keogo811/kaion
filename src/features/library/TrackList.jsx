@@ -4,12 +4,11 @@ import Dialog from '../../shared/Dialog';
 import Sortable from '../../shared/Sortable';
 import { L, useLang } from '../../shared/lang';
 import { length, plain, songs } from '../../shared/format';
-import { useStore, useOwner, editTrack, deleteTrack, getState, toast } from './store';
+import { useStore, useOwner, editTrack, deleteTrack, getState, openPublish, toast } from './store';
 import { playList, shuffleList, enqueue, forget } from '../player/engine';
 import { keepOffline } from '../sync/sync';
 import TrackRow from './TrackRow';
 import { genreLabel } from '../../shared/genres';
-import PublishForm from './Publish';
 import TrackDialog, { PlaylistPicker } from './TrackDialog';
 
 const SORTS = {
@@ -113,13 +112,12 @@ export default function TrackList({ tracks, name, from, ordered, onMove, playlis
           <button type="button" className="lien" onClick={() => setChosen(chosen.size === shown.length ? new Set() : new Set(ids))}>{chosen.size === shown.length ? L('None', 'Aucun') : L('All', 'Tous')}</button>
           <button type="button" className="lien" disabled={!chosen.size} onClick={() => setAsk('playlist')}>Playlist</button>
           <button type="button" className="lien" disabled={!chosen.size} onClick={() => { enqueue(all.map((t) => t.id), false); setChosen(null); }}>{L('Queue', 'File')}</button>
-          <button type="button" className="lien" disabled={!chosen.size} onClick={() => setAsk('publish')}>{L('Publish', 'Publier')}</button>
+          <button type="button" className="lien" disabled={!chosen.size} onClick={() => { openPublish(all.map((t) => t.id)); setChosen(null); }}>{L('Publish', 'Publier')}</button>
           {all.some((t) => t.audio_path) && <button type="button" className="lien" onClick={() => { keepAll(all); setChosen(null); }}>{L('Keep offline', 'Hors ligne')}</button>}
           <button type="button" className="lien danger" disabled={!chosen.size} onClick={() => setAsk('delete')}>{L('Delete', 'Supprimer')}</button>
         </div>
       )}
       {ask === 'playlist' && <Dialog title={L(`Add ${songs(chosen.size)}`, `Ajouter ${songs(chosen.size)}`)} onClose={() => setAsk(null)}><PlaylistPicker ids={all.map((t) => t.id)} onDone={() => { setAsk(null); setChosen(null); }} /></Dialog>}
-      {ask === 'publish' && <Dialog title={L(`Publish ${songs(chosen.size)}?`, `Publier ${songs(chosen.size)} ?`)} onClose={() => setAsk(null)}><PublishForm tracks={all} onDone={() => { setAsk(null); setChosen(null); }} /></Dialog>}
       {ask === 'delete' && (
         <Dialog title={L(`Delete ${songs(chosen.size)}?`, `Supprimer ${songs(chosen.size)} ?`)} onClose={() => setAsk(null)}>
           <div className="fiche"><p>{L('They will disappear from all your devices. This can’t be undone.', 'Ils disparaîtront de tous tes appareils. On ne peut pas revenir en arrière.')}</p>

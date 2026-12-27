@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import Icon from '../../shared/Icon';
 import { L } from '../../shared/lang';
-import { clock } from '../../shared/format';
-import { useStore, toast } from '../library/store';
+import { clock, songs } from '../../shared/format';
+import { useStore, openPublish, toast } from '../library/store';
 import { importFiles, importAll, importLink } from './importer';
 import { parseYouTube } from './links';
 import { addVideo, playlistVideos } from './youtube';
@@ -80,6 +80,10 @@ export default function AddView({ shared }) {
   return (
     <>
       <header className="entete"><h1>{L('Add', 'Ajouter')}</h1></header>
+      {imports.done === imports.total && imports.ids?.length > 0 && (
+        <div className="etat-envoi"><p><b>{L(`${songs(imports.ids.length)} in your library.`, `${songs(imports.ids.length)} dans ta bibliothèque.`)}</b></p>
+          <button type="button" className="plein" onClick={() => openPublish(imports.ids)}>{L('Publish on the site', 'Publier sur le site')}</button><a className="creux" href="#/">{L('See them', 'Les voir')}</a></div>
+      )}
       <div className="sources trois">
         <section>
           <h2>{L('Your files', 'Tes fichiers')}</h2>

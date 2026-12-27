@@ -1,20 +1,17 @@
 import { useEffect, useState } from 'react';
 import { L, useLang, setLang } from '../../shared/lang';
-import { signOut } from '../../shared/api';
+import { signOut, explain } from '../../shared/api';
 import { weight, songs } from '../../shared/format';
 import { useStore, setPref, setMode } from '../library/store';
 import { keepAll } from '../library/TrackList';
-import { sync } from '../sync/sync';
+import { retry } from '../sync/sync';
+import { useStatus } from '../sync/SyncNote';
+import { unsent } from '../sync/merge';
 import { stopAll } from '../player/engine';
 
 let install = null;
 const waiting = new Set();
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; waiting.forEach((fn) => fn()); });
-
-export const status = (s) => ({
-  idle: L('Waiting', 'En attente'), busy: s.message || L('Updating', 'Mise à jour'), done: L('Up to date', 'À jour'), login: L('Session ended', 'Session finie'),
-  offline: L('No internet', 'Sans internet'), error: L('Sync problem', 'Problème de synchronisation'),
-}[s.status]);
 
 const Choice = ({ name, value, options, onChange, label }) => (
   <div className="segments" role="radiogroup" aria-label={label}>
@@ -29,10 +26,14 @@ export default function Settings() {
   const mode = useStore((s) => s.mode);
   const onDevice = useStore((s) => s.onDevice);
   const tracks = useStore((s) => s.tracks);
+  const cloud = useStore((s) => s.space);
+  const { text } = useStatus();
+  const stuck = unsent({ tracks, onDevice }).filter((t) => t.problem);
   const [space, setSpace] = useState(null);
   const [, redraw] = useState(0);
   const files = tracks.filter((t) => !t.deleted && t.source === 'file');
-  const online = files.filter((t) => t.audio_path).reduce((s, t) => s + Number(t.size || 0), 0);
+  const sent = files.filter((t) => t.audio_path);
+  const used = Math.max(cloud?.bytes || 0, sent.reduce((s, t) => s + Number(t.size || 0), 0));
   useEffect(() => { navigator.storage?.estimate?.().then(setSpace).catch(() => {}); }, [onDevice]);
   useEffect(() => { const fn = () => redraw((n) => n + 1); waiting.add(fn); return () => waiting.delete(fn); }, []);
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -47,9 +48,12 @@ export default function Settings() {
           <h2>{L('Online', 'En ligne')}</h2>
           {mode === 'online' ? (
             <>
-              <p>{status(state)}{['error', 'login'].includes(state.status) && state.message ? `${L(': ', '\u00a0: ')}${state.message}` : ''}</p>
-              <p>{L(`${weight(online)} used of the free 1 GB.`, `${weight(online)} utilisés sur 1 Go gratuit.`)}</p>
-              <div className="outils"><button type="button" className="creux" onClick={sync}>{L('Update now', 'Mettre à jour maintenant')}</button>
+              <p>{text}{['error', 'login'].includes(state.status) && state.message ? `${L(': ', '\u00a0: ')}${state.message}` : ''}</p>
+              <p>{L(`${sent.length} of ${songs(files.length)} online.`, `${songs(sent.length)} en ligne sur ${files.length}.`)}</p>
+              <p>{L(`${weight(used)} used of the free 1 GB.`, `${weight(used)} utilisés sur 1 Go gratuit.`)}</p>
+              <progress className="jauge" max={1e9} value={used} aria-label={L('Online storage', 'Stockage en ligne')} />
+              {stuck.length > 0 && <ul className="erreur">{stuck.slice(0, 20).map((t) => <li key={t.id}>{t.title}{L(': ', '\u00a0: ')}{explain(t.problem)}</li>)}</ul>}
+              <div className="outils"><button type="button" className="creux" onClick={retry}>{L('Update now', 'Mettre à jour maintenant')}</button>
                 {state.status === 'login' ? <a className="plein" href="#/owner">{L('Sign in', 'Se connecter')}</a> : <button type="button" className="creux" onClick={leave}>{L('Sign out', 'Se déconnecter')}</button>}</div>
             </>
           ) : (

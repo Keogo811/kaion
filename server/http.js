@@ -15,6 +15,9 @@ export const guard = (fn) => async (req) => {
   try { return await fn(req); } catch (e) {
     if (e?.expose) return fail(e.message, e.status);
     console.error(e);
+    // Vercel ferme le stockage quand la part gratuite du mois est dépassée : le dire clairement.
+    if (/suspended|Access denied|Failed to fetch blob: 40[23]/i.test(e?.message)) return fail('blocked', 503);
+    if (/too many requests/i.test(e?.message)) return fail('slow', 503);
     return fail('server', 500);
   }
 };

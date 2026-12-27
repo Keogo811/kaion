@@ -30,7 +30,7 @@ L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un ly
 
 - Un commit par arc terminé, nommé `Arc X.Y : description`.
 - Chaque série de changements passe par une branche et une pull request avant d'arriver sur `main`.
-- Les règles qui ne doivent jamais casser ont un test automatique (15 aujourd'hui).
+- Les règles qui ne doivent jamais casser ont un test automatique (16 aujourd'hui).
 - Les écrans sont essayés sur un banc local, avec un stockage simulé et des morceaux inventés, avant la mise en ligne.
 
 **Les étapes :**

@@ -61,7 +61,10 @@ export default function Lyrics({ track, queue }) {
     const el = list.current?.children[now];
     if (!el || Date.now() - touched.current < 4000) return;
     const box = scroller(el);
-    const gap = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    const top = box.getBoundingClientRect().top;
+    // Sur téléphone, les paroles sont sous la fleur : on n'y entraîne pas quelqu'un qui n'y est pas encore descendu.
+    if (box.matches('.page') && list.current.getBoundingClientRect().top - top > box.clientHeight * 0.6) return;
+    const gap = el.getBoundingClientRect().top - top;
     box.scrollTo({ top: box.scrollTop + gap - box.clientHeight * 0.38, behavior: 'smooth' });
   }, [now, text, roma]);
 

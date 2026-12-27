@@ -4,7 +4,7 @@ import { parseYouTube } from '../src/features/import/links.js';
 import { fromName, readTags } from '../src/features/import/tags.js';
 import { relief, levels, vivid } from '../src/features/import/analyse.js';
 import { readLyrics, writeLyrics, isTimed, lineAt, mark, guessLanguage, toTranslate, align, translateOnline } from '../src/features/lyrics/text.js';
-import { clock, length, plain } from '../src/shared/format.js';
+import { clock, length, plain, titleParts } from '../src/shared/format.js';
 
 import { toRomaji, readTokens } from '../src/features/lyrics/kana.js';
 import { motionOf, BANDS, FPS } from '../src/features/import/motion.js';
@@ -185,4 +185,11 @@ test('publication : ce que Kaion propose', () => {
   assert.equal(guessGenre({ artist: 'Farya' }, all), 'military');
   assert.equal(most(['a', 'b', 'b']), 'b');
   assert.equal(isWaiting({ published: true, kind: 'loved', source: 'file' }), true);
+});
+
+test('titres : le nom, puis sa lecture', () => {
+  assert.deepEqual(titleParts('威亜大神の産声 (Ia-Ōkami no Ubugoe)'), ['威亜大神の産声', 'Ia-Ōkami no Ubugoe']);
+  assert.deepEqual(titleParts('白き羽の問い (Shiroki Hane no Toi) — La Question des Plumes Blanches'), ['白き羽の問い', 'Shiroki Hane no Toi — La Question des Plumes Blanches']);
+  assert.deepEqual(titleParts('(Éternelle attente 1) (Jap ver)'), ['(Éternelle attente 1) (Jap ver)', '']);
+  assert.deepEqual(titleParts('Les Quais'), ['Les Quais', '']);
 });

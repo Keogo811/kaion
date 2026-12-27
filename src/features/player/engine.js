@@ -126,8 +126,11 @@ function trouble(message) {
   if (++failures < Math.min(4, state.queue.length)) setTimeout(() => step(1, true), 1200);
 }
 
+// L'instant demandé pendant que le fichier se charge encore.
+let wish = 0;
 async function start(id, at = 0, autoplay = true) {
   const mine = ++request;
+  wish = at;
   counted = at > 0 && counted;
   const t = track(id);
   if (!t) return;
@@ -141,8 +144,8 @@ async function start(id, at = 0, autoplay = true) {
       const p = await youtube();
       if (mine !== request) return;
       ytVideo = t.youtube_id;
-      if (autoplay) p.loadVideoById({ videoId: ytVideo, startSeconds: at });
-      else p.cueVideoById({ videoId: ytVideo, startSeconds: at });
+      if (autoplay) p.loadVideoById({ videoId: ytVideo, startSeconds: wish });
+      else p.cueVideoById({ videoId: ytVideo, startSeconds: wish });
       clearInterval(ytTimer);
       ytTimer = setInterval(() => { if (onYouTube() && state.playing) tick(p.getCurrentTime?.() || 0); }, 250);
     } catch (e) { if (mine === request) trouble(e.message); }
@@ -156,7 +159,7 @@ async function start(id, at = 0, autoplay = true) {
   release(loaded);
   loaded = sound;
   audio.src = sound.url;
-  if (at) audio.currentTime = at;
+  if (wish) audio.currentTime = wish;
   if (autoplay) await go();
 }
 
@@ -336,6 +339,7 @@ export const toggle = () => (state.playing ? pause() : play());
 export function seek(time) {
   const to = Math.max(0, Math.min(time, state.duration || time));
   set({ time: to });
+  wish = to;
   if (onYouTube()) { if (ytVideo) yt?.seekTo?.(to, true); } else if (loaded?.id === state.id) audio.currentTime = to;
   remember();
   session();

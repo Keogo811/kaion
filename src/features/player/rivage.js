@@ -1,0 +1,228 @@
+// La rive : toute la largeur, c'est toute la chanson. Une étamine par instant, l'eau dessous, et le reflet de la fleur.
+// Née sur le portfolio de Keogo, elle est ici branchée sur le vrai son : les 12 bandes de vibration.js.
+import { useEffect } from 'react';
+import { player } from './engine';
+import { sense, useVibration } from './vibration';
+import { shapeOf, speciesOf } from './dessin';
+
+const TAU = Math.PI * 2;
+const WATER = { mine: ['#2a0b11', '#12090c'], loved: ['#2b1c08', '#120d09'] };
+const wild = (i) => { const h = Math.sin(i * 127.1 + 311.7) * 43758.5453; return h - Math.floor(h); };
+
+export function useRivage(host, sea, track, stage) {
+  useVibration();
+  useEffect(() => {
+    const [box, canvas] = [host.current, sea.current];
+    const sheet = canvas.getContext('2d');
+    // La rive a sa propre feuille : la refléter ne recopie qu'elle, et pas tout l'écran à chaque vague.
+    const band = document.createElement('canvas');
+    const reeds = band.getContext('2d');
+    let c = sheet;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const colors = speciesOf(track);
+    const water = WATER[track.kind === 'loved' ? 'loved' : 'mine'];
+    const at = (n) => box.querySelector(n);
+    let [W, H, D, Y, bank, tall] = [0, 0, 1, 0, 0, 0]; // largeur, hauteur, finesse, ligne d'eau, hauteur de la rive et de sa feuille
+    let flower = null; // { x, y, d, canvas }
+    let [stems, petals, rings] = [[], [], []];
+    let [frame, last, clock, wait, step, cost, key, seen] = [0, 0, 0, 0, 3, 4, '', false];
+    let pace = 28; // l'eau à 30 images par seconde, la fleur garde les 60
+
+    function measure() {
+      const shore = at('.rive');
+      const b = box.getBoundingClientRect();
+      const s = shore?.getBoundingClientRect();
+      if (!s?.height || !b.width) { W = 0; return; } // rive masquée : rien à peindre
+      const f = at('.fleur');
+      const r = f?.getBoundingClientRect();
+      D = Math.min(devicePixelRatio || 1, 1.5);
+      const wide = Math.round(b.width) !== Math.round(W);
+      [W, H, Y, bank] = [b.width, b.height, s.bottom - b.top, s.height];
+      canvas.width = Math.round(W * D);
+      canvas.height = Math.round(H * D);
+      tall = Math.ceil(Math.min(Y, bank * 1.3));
+      band.width = canvas.width;
+      band.height = Math.round(tall * D);
+      flower = r?.width ? { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2, d: r.width, canvas: f.querySelector('canvas') } : null;
+      if (flower) { box.style.setProperty('--fx', `${flower.x}px`); box.style.setProperty('--fy', `${flower.y}px`); }
+      if (wide || !stems.length) {
+        const shape = shapeOf(track, Math.max(24, Math.round(W / 7.5)));
+        stems = Array.from(shape, (v, i) => ({ x: (i + 0.5) / shape.length, v, p: wild(i), up: still ? 1 : 0 }));
+      }
+      key = '';
+    }
+
+    function bloom(dt, now, f, live) {
+      const { bands, bass } = f;
+      const line = colors.tip;
+      c = sheet;
+      c.setTransform(D, 0, 0, D, 0, 0);
+      c.clearRect(0, 0, W, H);
+      c.lineCap = 'round';
+      if (flower) {
+        // Un halo qui respire avec le son.
+        c.strokeStyle = colors.mid;
+        c.lineWidth = 1;
+        for (let k = 0; k < 3; k++) {
+          c.globalAlpha = 0.2 - k * 0.05;
+          c.beginPath();
+          c.arc(flower.x, flower.y, flower.d * (0.5 + k * 0.055 + 0.02 * bass * (k + 1)), 0, TAU);
+          c.stroke();
+        }
+      }
+      c = reeds;
+      c.setTransform(D, 0, 0, D, 0, (tall - Y) * D);
+      c.clearRect(0, Y - tall, W, tall);
+      c.lineCap = 'round';
+      for (const played of [false, true]) {
+        c.strokeStyle = played ? colors.played : '#eadfcd';
+        c.fillStyle = c.strokeStyle;
+        for (let i = 0; i < stems.length; i++) {
+          const s = stems[i];
+          if (s.x <= now !== played) continue;
+          s.up += (1 - s.up) * Math.min(1, dt * (1.2 + 2.5 * s.p));
+          const near = Math.max(0, 1 - Math.abs(s.x - now) * 16);
+          const sound = live ? bands[(i * 5) % 12] : 0;
+          const h = (bank * 0.09 + bank * 0.68 * s.v * (0.9 + 0.1 * s.p)) * s.up + sound * bank * (0.05 + 0.2 * near);
+          const x = s.x * W;
+          const wind = Math.sin(clock * 0.8 + s.x * 9 + s.p) * (0.06 + 0.03 * bass) + (s.p - 0.5) * 0.16;
+          const [tx, ty] = [x + h * (wind + 0.1), Y - h];
+          c.globalAlpha = played ? 0.95 : 0.3 + 0.3 * s.v + 0.3 * sound;
+          c.lineWidth = played ? 1.7 : 1.15;
+          c.beginPath();
+          c.moveTo(x, Y);
+          c.quadraticCurveTo(x - h * 0.04, Y - h * 0.62, tx, ty);
+          c.stroke();
+          c.beginPath();
+          c.ellipse(tx, ty, played ? 3 : 2.3, 1.5, wind - 0.5, 0, TAU);
+          c.fill();
+        }
+      }
+      // Là où en est la chanson : une lueur au ras de l'eau.
+      const gx = now * W;
+      const reach = Math.min(90, bank);
+      const glow = c.createRadialGradient(gx, Y, 0, gx, Y, reach);
+      glow.addColorStop(0, `${line}cc`);
+      glow.addColorStop(1, `${line}00`);
+      c.globalAlpha = live ? 0.5 + 0.5 * bass : 0.28;
+      c.fillStyle = glow;
+      c.fillRect(gx - reach, Y - reach, reach * 2, reach);
+      c = sheet;
+      c.globalAlpha = 1;
+      c.drawImage(band, 0, Y - tall, W, tall);
+      // Les pétales que le son détache.
+      if (live && flower && !still) {
+        wait -= dt * (1 + 5 * bass);
+        if (wait < 0 && petals.length < 16) {
+          wait = 0.9;
+          const a = Math.random() * TAU;
+          petals.push({ x: flower.x + Math.cos(a) * flower.d * 0.36, y: flower.y + Math.sin(a) * flower.d * 0.36, r: a, w: 1 + Math.random(), s: 8 + Math.random() * 9 });
+        }
+      }
+      c.fillStyle = colors.mid;
+      petals = petals.filter((p) => {
+        p.y += (16 + 12 * p.w) * dt;
+        p.x -= (22 + 14 * Math.sin(clock * p.w + p.r)) * dt;
+        p.r += dt * 0.7 * p.w;
+        if (p.y > Y) { rings.push({ x: p.x, r: 3, a: 0.5 }); return false; }
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.r);
+        c.scale(1, 0.35 + 0.3 * Math.sin(clock * 2 * p.w));
+        c.globalAlpha = 0.85;
+        c.beginPath();
+        c.moveTo(-p.s, 0);
+        c.quadraticCurveTo(0, -p.s * 0.7, p.s, 0);
+        c.quadraticCurveTo(0, p.s * 0.5, -p.s, 0);
+        c.fill();
+        c.restore();
+        return p.x > -20;
+      });
+    }
+
+    function pour(dt, bass) {
+      const deep = H - Y;
+      c.globalAlpha = 1;
+      if (deep < 4) return;
+      const tint = c.createLinearGradient(0, Y, 0, H);
+      tint.addColorStop(0, water[0]);
+      tint.addColorStop(0.5, water[1]);
+      tint.addColorStop(1, '#0b0809');
+      c.fillStyle = tint;
+      c.fillRect(0, Y, W, deep);
+      // Tout ce qui est au-dessus, renversé tranche par tranche.
+      for (let y = 0; y < deep; y += step) {
+        const q = y / deep;
+        const drift = still ? 0 : Math.sin(y * 0.17 - clock * 2.2) * (1 + 7 * q) * (0.7 + 1.3 * bass);
+        const from = tall - y * 1.05 - step;
+        if (from > 0) {
+          c.globalAlpha = 0.42 * (1 - q) ** 1.2;
+          c.drawImage(band, 0, from * D, band.width, step * D, drift, Y + y, W, step);
+        }
+        if (flower?.canvas?.width) {
+          const fy = (Y - y * 2.5 - (flower.y - flower.d / 2)) / flower.d;
+          if (fy > 0 && fy < 1) {
+            const f = flower.canvas;
+            c.globalAlpha = 0.4 * (1 - q * 0.8);
+            c.drawImage(f, 0, fy * f.height, f.width, Math.max(1, (step * 2.5 / flower.d) * f.height), flower.x - flower.d / 2 + drift * 1.6, Y + y, flower.d, step);
+          }
+        }
+      }
+      c.globalAlpha = 0.55;
+      c.fillStyle = colors.tip;
+      c.fillRect(0, Y - 0.5, W, 1);
+      c.save();
+      c.beginPath();
+      c.rect(0, Y, W, deep);
+      c.clip();
+      c.strokeStyle = colors.tip;
+      c.lineWidth = 1.2;
+      rings = rings.filter((o) => {
+        o.r += dt * (o.big ? 210 : 46);
+        o.a *= Math.exp(-dt * (o.big ? 1.5 : 1.1));
+        c.globalAlpha = o.a;
+        c.beginPath();
+        c.ellipse(o.x, Y + (o.big ? 16 : 6), o.r, o.r * 0.16, 0, 0, TAU);
+        c.stroke();
+        return o.a > 0.03;
+      });
+      c.restore();
+      c.globalAlpha = 1;
+    }
+
+    function draw(ms) {
+      frame = requestAnimationFrame(draw);
+      if (!W) return;
+      const p = player();
+      const mine = p.id === track.id;
+      const f = sense(ms);
+      const live = mine && f.live;
+      if (ms - last < (live ? pace : 45)) return;
+      const now = mine ? f.at : 0;
+      const next = now.toFixed(3);
+      if (still && next === key) return;
+      key = next;
+      const dt = Math.min(0.1, (ms - last) / 1000);
+      last = ms;
+      if (!still) clock += dt * (live ? 1 : 0.8);
+      const calm = live && !still;
+      if (calm && f.hit > 0.3 && rings.length < 14) rings.push({ x: flower ? flower.x : now * W, r: 30, a: 0.55 * f.hit, big: true });
+      const begin = performance.now();
+      bloom(dt, now, calm ? f : { bands: f.bands, bass: 0 }, calm);
+      pour(dt, calm ? f.bass : 0);
+      // Si l'appareil peine, l'eau est peinte en tranches plus larges, puis moins souvent.
+      cost += (performance.now() - begin - cost) * 0.05;
+      if (cost > 9) { if (step < 9) step += 2; else pace = 60; cost = 4; }
+    }
+    const eye = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting === seen) return;
+      seen = e.isIntersecting;
+      cancelAnimationFrame(frame);
+      if (seen) { measure(); last = performance.now(); frame = requestAnimationFrame(draw); }
+    });
+    eye.observe(box);
+    const size = new ResizeObserver(measure);
+    [box, at('.rive'), at('.fleur')].forEach((el) => el && size.observe(el));
+    return () => { cancelAnimationFrame(frame); eye.disconnect(); size.disconnect(); };
+  }, [track.id, track.peaks, track.kind, stage]); // eslint-disable-line react-hooks/exhaustive-deps
+}

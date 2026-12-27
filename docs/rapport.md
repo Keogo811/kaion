@@ -1,7 +1,7 @@
 # Rapport de projet — Kaion
 ### Un lieu pour mes chansons, et le lecteur de musique que je voulais
 
-*Version du 27 décembre 2026, après l'arc 3.1.*
+*Version du 27 décembre 2026, après l'arc 4.0.*
 
 ---
 
@@ -13,7 +13,7 @@ Il a donc deux visages :
 - **pour un visiteur**, un site d'affiche : mes chansons, et les chansons que j'aime qui ne sont pas de moi ;
 - **pour moi**, une bibliothèque complète et privée : imports, playlists, paroles, publication.
 
-L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un lycoris (*Lycoris radiata*), dessiné à partir du son du morceau, qui vibre avec lui pendant l'écoute.
+L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un lycoris (*Lycoris radiata*), dessiné à partir du son du morceau, qui vibre avec lui pendant l'écoute. Pour un visiteur, elle pousse la nuit, au bord de l'eau.
 
 **Contraintes majeures :**
 - zéro budget ;
@@ -30,7 +30,7 @@ L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un ly
 
 - Un commit par arc terminé, nommé `Arc X.Y : description`.
 - Chaque série de changements passe par une branche et une pull request avant d'arriver sur `main`.
-- Les règles qui ne doivent jamais casser ont un test automatique (15 aujourd'hui).
+- Les règles qui ne doivent jamais casser ont un test automatique (16 aujourd'hui).
 - Les écrans sont essayés sur un banc local, avec un stockage simulé et des morceaux inventés, avant la mise en ligne.
 
 **Les étapes :**
@@ -41,7 +41,8 @@ L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un ly
 | 27 décembre 2026 | 1.0 et 1.1 | Refonte complète : bibliothèque privée, écoute hors ligne, nouveau lecteur, recherche d'archives libres. |
 | 27 décembre 2026 | 2.0 | Site public en anglais, un seul propriétaire, paroles suivies et traduites, stockage Vercel. |
 | 27 décembre 2026 | 3.0 | Deux salles, jardin de fleurs, fleur qui vibre avec le vrai son, romaji. |
-| 27 décembre 2026 | 3.1 | Synchronisation fiable, publication simplifiée. |
+| 27 décembre 2026 | 3.1 et 3.2 | Synchronisation fiable, publication simplifiée, README et rapport. |
+| 27 décembre 2026 | 4.0 | La rive la nuit : le site des visiteurs et le lecteur reprennent le décor né sur mon portfolio. |
 
 La numérotation des arcs repart de 1.0 avec la refonte. Celle-ci a été développée avec Claude, un assistant IA d'Anthropic ; les chansons, la direction et les choix sont de Keogo.
 
@@ -54,7 +55,7 @@ La numérotation des arcs repart de 1.0 avec la refonte. Celle-ci a été dével
 
 ## 3. Stack technique et architecture
 
-**Stack :** React 19 et Vite pour le site, fonctions Vercel pour le serveur, Vercel Blob pour les fichiers. Pas de bibliothèque d'interface, pas de routeur, pas de base de données. Environ 4 800 lignes de code et 500 de styles.
+**Stack :** React 19 et Vite pour le site, fonctions Vercel pour le serveur, Vercel Blob pour les fichiers. Pas de bibliothèque d'interface, pas de routeur, pas de base de données. Environ 5 100 lignes de code et 640 de styles.
 
 Le système repose sur **huit briques** :
 1. le site des visiteurs ;
@@ -68,9 +69,11 @@ Le système repose sur **huit briques** :
 
 ### 3.1. Le site des visiteurs (`src/features/public`)
 
+- **Une rive, la nuit.** L'accueil est une scène plein écran : le nom en géant, la grande fleur, la rive et son reflet dans l'eau. Le jardin des chansons est dessous.
 - **Deux salles.** « My songs » a des fleurs rouges, « Songs I love » des fleurs dorées, rangées par genre. Une salle vide ne s'affiche pas.
-- **Une page par chanson**, avec ses paroles et un lien à partager.
-- **Papier de jour ou de nuit**, anglais ou français.
+- **Une page par chanson**, avec ses paroles posées sur la rive et un lien à partager.
+- **Le lecteur suit le visiteur.** Dès que la scène n'est plus à l'écran, une petite rive reste en bas de page.
+- **La nuit par défaut**, le jour en un clic pour le jardin, anglais ou français.
 - **Un retour depuis « Owner »** : un visiteur qui s'égare sur la page de connexion peut revenir aux chansons.
 - **Rien à modifier.** Le visiteur ne reçoit que les morceaux publiés, et aucun bouton de gestion.
 
@@ -87,7 +90,7 @@ Il vit hors des écrans : changer de page ne coupe jamais la musique. Il gère l
 
 Deux sources de son : un fichier (gardé sur l'appareil ou en ligne), ou le **lecteur officiel de YouTube**.
 
-### 3.4. La fleur (`dessin.js`, `vibration.js`, `motion.js`)
+### 3.4. La fleur et la rive (`dessin.js`, `rivage.js`, `vibration.js`, `motion.js`)
 
 | Ce qu'on voit | Ce que c'est |
 |---|---|
@@ -96,6 +99,9 @@ Deux sources de son : un fichier (gardé sur l'appareil ou en ligne), ou le **le
 | La vibration des étamines | 12 bandes de fréquences, des graves aux aigus |
 | Les pétales et le cœur | Les graves et les coups de batterie |
 | Une onde, un peu de pollen | Un coup marqué, des aigus qui brillent |
+| La rive, sur toute la largeur | Toute la chanson : un clic mène à cet instant |
+| La lueur au ras de l'eau | L'endroit où en est la chanson |
+| Les cercles dans l'eau | Les coups de batterie, et les pétales qui tombent |
 
 **Le principe :** à l'import, le navigateur découpe le son en **12 bandes, 20 fois par seconde**, et range le résultat dans un petit fichier. Pendant l'écoute, la fleur relit ce fichier à l'instant exact du son.
 
@@ -226,6 +232,18 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 
 **Solution :** un œil sur la ligne, deux grands choix, des genres en boutons. Le lien YouTube se colle n'importe où dans la fenêtre.
 
+### 5.9. Une rive fluide
+
+**Problème :** la première version de la rive faisait tomber l'affichage de 60 à 31 images par seconde sur le banc d'essai. Refléter la scène dans l'eau recopiait tout l'écran à chaque vague.
+
+**Solution :** la rive est dessinée sur sa propre petite feuille, seule recopiée dans l'eau, et l'eau est peinte 30 fois par seconde. Le banc est revenu à 60. Un appareil lent reçoit une eau plus simple.
+
+### 5.10. Partir du bon instant
+
+**Problème :** cliquer une ligne de paroles, ou un point de la rive, d'une chanson qui ne jouait pas encore la lançait depuis le début.
+
+**Solution :** l'instant demandé pendant le chargement est retenu, puis appliqué dès que le fichier est prêt.
+
 ---
 
 ## 6. Ce qui est vérifié, et ce qui ne l'est pas encore
@@ -239,7 +257,8 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 **Vérifié seulement sur le banc d'essai :**
 - reprise après coupure, session finie, stockage fermé ;
 - cinq écritures simultanées du catalogue, sans perte ;
-- refus de toute modification sans mot de passe.
+- refus de toute modification sans mot de passe ;
+- la rive de l'arc 4.0, sur six tailles d'écran, du téléphone au grand écran.
 
 **Pas encore vérifié :**
 - lecture YouTube des deux chansons de « Songs I love » : refusée depuis un navigateur de serveur, à essayer sur un appareil normal ;
@@ -250,7 +269,7 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 
 ## 7. Idées originales et design
 
-- **Une double page** : à gauche le papier, où tout se lit ; à droite l'encre, où la musique fleurit.
+- **Une rive la nuit** pour les visiteurs, née sur mon portfolio puis branchée ici sur le vrai son. Chez moi, la bibliothèque garde son papier, et la rive est dans le lecteur.
 - **Le lycoris comme lecteur** : la fleur n'est pas un décor, elle montre le morceau et permet de s'y déplacer.
 - **Rouge pour ce que je fais, doré pour ce que j'aime.**
 - **Une bibliothèque qui appartient à l'appareil** avant d'appartenir au serveur : sans internet, elle marche encore.

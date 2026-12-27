@@ -9,7 +9,9 @@ Kaion is two things in one place. For visitors, it is where I show the songs I m
 
 Each song has its own flower, a red spider lily (*Lycoris radiata*). Its stamens are drawn from the volume of the song, one per moment. When the music plays, the flower vibrates with the real sound.
 
-![The visitor's home page, with the room "My songs"](docs/images/visitor.webp)
+A visitor finds it at night, on the bank of a river. The whole width of the bank is the whole song: each stem is an instant, and the flower is reflected in the water.
+
+![The visitor's home page while a song plays: a giant title, the red flower, and the riverbank (demo data)](docs/images/visitor.webp)
 
 ---
 
@@ -17,7 +19,7 @@ Each song has its own flower, a red spider lily (*Lycoris radiata*). Its stamens
 
 | | |
 |---|---|
-| **Status** | Online. Three arcs since the rebuild of December 2026. |
+| **Status** | Online. Four arcs since the rebuild of December 2026. |
 | **Languages** | English first, French one click away. |
 | **Who can edit** | One person. The server checks every change. |
 | **Budget** | 0 €. Free Vercel plan, no other account needed. |
@@ -32,16 +34,17 @@ Each song has its own flower, a red spider lily (*Lycoris radiata*). Its stamens
 - **Two rooms.** *My songs* has red flowers. *Songs I love*, by other artists, has golden ones, sorted by genre.
 - **Lyrics that follow the voice.** The line being sung lights up, and a click on a line jumps to it.
 - **Translation and romaji.** One button translates the lyrics. For Japanese songs, another adds the reading in Latin letters.
-- **The flower is the progress bar.** Its stamens redden as the song goes on. Touch one to go to that moment.
-- **Day or night paper**, a queue, a sleep timer, and a link to share each song.
+- **The riverbank is the progress bar.** Its stems redden as the song goes on. Touch one, on the bank or on the flower, to go to that moment.
+- **The player never leaves.** Once the big scene is out of view, a slim strip of the same bank stays at the bottom of the page.
+- **Night by default, day in one click**, a queue, a sleep timer, and a link to share each song.
 
-![Lyrics in Japanese with romaji and English translation, while the song plays](docs/images/lyrics.webp)
+![Lyrics in Japanese with romaji, while the song plays (demo data)](docs/images/lyrics.webp)
 
-| Night | Songs I love (demo data) |
+| Songs I love (demo data) | Its garden (demo data) |
 |---|---|
-| ![The same page on night paper](docs/images/night.webp) | ![The golden room, sorted by genre](docs/images/loved.webp) |
+| ![The golden room: same bank, golden flower](docs/images/loved.webp) | ![Below, the songs sorted by genre, with the player strip](docs/images/garden.webp) |
 
-![Kaion on a phone: home, lyrics, player (demo data)](docs/images/phone.webp)
+![Kaion on a phone: home, garden, lyrics (demo data)](docs/images/phone.webp)
 
 ---
 
@@ -60,7 +63,7 @@ Behind a password, Kaion becomes a full player. A song is **private until it is 
 |---|---|
 | ![Two big choices, then the genre](docs/images/publish.webp) | ![Each press of Space gives a line its time](docs/images/sync-lyrics.webp) |
 
-<sub>The screenshots of the visitor's home, night page and lyrics come from the real site on 27 December 2026. Those marked "demo data" use invented songs and artists: my private library stays private.</sub>
+<sub>All screenshots use invented songs and artists: my private library stays private.</sub>
 
 ---
 
@@ -123,7 +126,7 @@ The whole catalogue is one JSON file. Each write states which version it replace
 ```bash
 npm install
 npm run dev      # the interface only
-npm test         # 15 tests
+npm test         # 16 tests
 npm run lint
 ```
 
@@ -154,11 +157,11 @@ kaion/
 │   │   ├── library/     # songs, playlists, publishing
 │   │   ├── lyrics/      # following, placing, translation, romaji
 │   │   ├── import/      # files, links, Internet Archive, YouTube, sound analysis
-│   │   ├── player/      # playback engine, flower, vibration
+│   │   ├── player/      # playback engine, flower, riverbank, vibration
 │   │   └── sync/        # agreement between the device and the catalogue
 │   └── shared/          # languages, icons, dialogs, local database
 ├── public/              # app icons, fonts, offline support (sw.js)
-├── tests/               # 15 tests of the rules that must never break
+├── tests/               # 16 tests of the rules that must never break
 └── docs/
     ├── rapport.md       # full project report (French)
     └── images/          # images of this README

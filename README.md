@@ -47,7 +47,7 @@ React et Vite pour le site, fonctions Vercel et Vercel Blob pour le reste.
 | `src/features/lyrics` | suivi, calage et traduction des paroles |
 | `src/features/import` | fichiers, liens, archives, YouTube |
 | `src/features/player` | moteur de lecture, fleur |
-| `src/features/sync` | accord entre l'appareil et le catalogue en ligne |
+| `src/features/sync` | accord entre l'appareil et le catalogue en ligne : les fiches partent d'abord, puis les fichiers un par un ; un échec n'arrête pas les autres |
 | `api`, `server` | accès, catalogue, fichiers, traduction |
 
 Le serveur vérifie chaque modification : masquer un bouton ne protège rien. Le catalogue tient dans un fichier privé, `catalogue.json`, avec une copie de secours par jour de la semaine (`secours/`). Un morceau retiré du site cesse d'être servi en 20 secondes environ ; un lien d'écoute déjà ouvert peut durer jusqu'à 6 heures.
@@ -55,6 +55,8 @@ Le serveur vérifie chaque modification : masquer un bouton ne protège rien. Le
 ## Limites connues
 
 - Offre gratuite de Vercel : 1 Go de fichiers et 10 Go d'écoute par mois.
+- Stockage Vercel gratuit : 1 Go et 2 000 envois par mois. Au-delà, Vercel ferme l'accès 30 jours. Kaion s'arrête à 950 Mo, ne renvoie jamais deux fois le même fichier et jette les doublons.
+- Une musique ajoutée part dès que l'appareil est connecté et que la page reste ouverte. Le bandeau en haut de page dit ce qui manque.
 - YouTube : internet obligatoire, vidéo visible pendant l'écoute, publicités possibles.
 - La traduction automatique gratuite (MyMemory) a une limite par jour. Une chanson déjà traduite n'y touche plus.
 

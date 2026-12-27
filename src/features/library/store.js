@@ -23,6 +23,8 @@ let state = {
   onDevice: new Set(), // morceaux dont le fichier est sur cet appareil
   imports: { total: 0, done: 0, name: '', errors: [] },
   sync: { status: 'idle', message: '' },
+  space: null, // place occupée en ligne, au dernier inventaire
+  publishing: null, // morceaux dont on règle la publication
   toast: null,
   online: navigator.onLine,
 };
@@ -146,6 +148,9 @@ export async function addToPlaylist(id, ids) {
   const p = playlist(id);
   if (p) await editPlaylist(id, { track_ids: [...p.track_ids, ...ids.filter((t) => !p.track_ids.includes(t))] });
 }
+
+/** Ouvre la fenêtre de publication, d'où que l'on soit. */
+export const openPublish = (ids, step = 'choose') => { if (ids.length) set({ publishing: { ids, step } }); };
 
 /* ---------- fichiers sur l'appareil ---------- */
 export async function keepAudio(id, blob) {

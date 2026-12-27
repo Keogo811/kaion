@@ -8,7 +8,9 @@ import { clock, length, plain } from '../src/shared/format.js';
 
 import { toRomaji, readTokens } from '../src/features/lyrics/kana.js';
 import { motionOf, BANDS, FPS } from '../src/features/import/motion.js';
-import { isOpen, isPublic, showcase } from '../server/catalogue.js';
+import { isOpen, isPublic, showcase, leftovers, usedBy } from '../server/catalogue.js';
+import { receive, toSend, unsent, awaited, already } from '../src/features/sync/merge.js';
+import { guessKind, guessGenre, isWaiting, most } from '../src/features/library/guess.js';
 
 const ID = 'dQw4w9WgXcQ';
 
@@ -129,4 +131,56 @@ test('visiteur : les chansons des autres passent par YouTube, sans fichier ni pa
   assert.equal(isOpen({ ...loved, free: true }), true);
   assert.equal(isOpen(base), true); // publié avant les deux salles : une chanson de Keogo
   assert.equal(isOpen({ ...base, published: false }), false);
+});
+
+test('accord entre appareils : un fichier envoyé ne se perd jamais', () => {
+  const t = { id: 'a', source: 'file', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-02T00:00:00Z', audio_path: null, cover_path: null, motion_path: null, deleted: false, title: 'Ici' };
+  assert.equal(receive(null, { ...t, deleted: true }), null);
+  assert.equal(receive(t, t), null);
+  // Le fichier arrive après la fiche, sans que la date change.
+  assert.equal(receive(t, { ...t, audio_path: 'audio/a-1.mp3' }).audio_path, 'audio/a-1.mp3');
+  // L'autre PC a changé le titre avant de connaître le fichier : on garde les deux.
+  const both = receive({ ...t, audio_path: 'audio/a-1.mp3', motion_local: true }, { ...t, title: 'Là', updated_at: '2026-01-03T00:00:00Z' });
+  assert.deepEqual([both.title, both.audio_path, both.dirty, both.motion_local], ['Là', 'audio/a-1.mp3', true, true]);
+  assert.equal(receive({ ...t, audio_path: 'x' }, { ...t, deleted: true, updated_at: '2026-01-03T00:00:00Z' }).deleted, true);
+});
+
+test('ce qui reste à envoyer', () => {
+  const t = { id: 'a', source: 'file', created_at: '2026-01-01T00:00:00Z', audio_path: null, cover_local: true, motion_local: true };
+  const here = new Set(['a']);
+  assert.deepEqual(toSend(t, here).map((j) => j.kind), ['audio', 'covers', 'motion']);
+  // Recommencer donne la même adresse : pas de doublon dans le stockage.
+  assert.deepEqual(toSend(t, here), toSend({ ...t }, here));
+  assert.deepEqual(toSend(t, new Set()).map((j) => j.kind), ['covers', 'motion']);
+  assert.deepEqual(toSend({ ...t, deleted: true }, here), []);
+  assert.equal(unsent({ tracks: [t], onDevice: here }).length, 1);
+  assert.equal(awaited({ tracks: [t], onDevice: new Set() }).length, 1);
+  assert.equal(already([['audio/a-1.mp3', 5], ['audio/a-2.mp3', 9]], 'audio', 'a', 9), 'audio/a-2.mp3');
+  assert.equal(already([['audio/a-1.mp3', 5]], 'audio', 'a', 9), undefined);
+});
+
+test('ménage du stockage : seulement les vrais doublons', () => {
+  const a = '532146e6-ffe4-4066-b8af-6be3d0aed591';
+  const b = '532146e6-ffe4-4066-b8af-6be3d0aed592';
+  const now = Date.parse('2026-12-27');
+  const at = (days) => new Date(now - days * 86_400_000);
+  const data = { tracks: [{ id: a, audio_path: `audio/${a}-2.mp3`, size: 10 }, { id: b, audio_path: null, size: 99 }] };
+  const files = [
+    { pathname: `audio/${a}-1.mp3`, uploadedAt: at(2) }, { pathname: `audio/${a}-2.mp3`, uploadedAt: at(90) }, { pathname: `audio/${a}-3.mp3`, uploadedAt: at(0.1) },
+    { pathname: `audio/${b}-1.mp3`, uploadedAt: at(5) }, { pathname: 'catalogue.json', uploadedAt: at(90) }, { pathname: 'secours/1.json', uploadedAt: at(90) },
+  ];
+  assert.deepEqual(leftovers(files, data, now).map((f) => f.pathname), [`audio/${a}-1.mp3`]);
+  assert.equal(usedBy(data), 10);
+});
+
+test('publication : ce que Kaion propose', () => {
+  const all = [{ artist: 'Keogo', kind: 'mine', published: true, genre: 'folk' }, { artist: 'Farya', kind: 'loved', published: true, genre: 'military' }];
+  assert.equal(guessKind({ artist: 'keogo ' }, all), 'mine');
+  assert.equal(guessKind({ artist: 'Farya' }, all), 'loved');
+  assert.equal(guessKind({ artist: 'Inconnu' }, all), 'loved');
+  assert.equal(guessKind({ artist: '' }, all), 'mine');
+  assert.equal(guessKind({ artist: 'Keogo', source: 'youtube' }, all), 'loved');
+  assert.equal(guessGenre({ artist: 'Farya' }, all), 'military');
+  assert.equal(most(['a', 'b', 'b']), 'b');
+  assert.equal(isWaiting({ published: true, kind: 'loved', source: 'file' }), true);
 });

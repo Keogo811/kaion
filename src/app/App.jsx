@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Icon from '../shared/Icon';
 import { L, useLang } from '../shared/lang';
-import { useStore, useOwner, set, editTrack, track, playlist } from '../features/library/store';
+import { useStore, useOwner, set, load, editTrack, track, playlist } from '../features/library/store';
 import { Library, Favorites, Published, Artists, Artist, Playlists, Playlist, NewPlaylist } from '../features/library/views';
 import AddView, { importLinks } from '../features/import/AddView';
 import { importFiles } from '../features/import/importer';
@@ -11,7 +11,9 @@ import { player, toggle, seek, step, cue } from '../features/player/engine';
 import Showcase, { PublicPlaylist, Sign, Foot } from '../features/public/Showcase';
 import SongPage from '../features/public/SongPage';
 import Login from '../features/owner/Login';
-import Settings, { status } from '../features/owner/Settings';
+import Settings from '../features/owner/Settings';
+import SyncNote, { useStatus } from '../features/sync/SyncNote';
+import PublishDialog from '../features/library/Publish';
 import './App.css';
 
 const useHash = () => useSyncExternalStore((fn) => { addEventListener('hashchange', fn); return () => removeEventListener('hashchange', fn); }, () => location.hash);
@@ -39,8 +41,7 @@ function Page({ route, arg, owner }) {
 function Nav({ route, arg }) {
   const playlists = useStore((s) => s.playlists).filter((p) => !p.deleted);
   const [open, setOpen] = useState(false);
-  const sync = useStore((s) => s.sync);
-  const mode = useStore((s) => s.mode);
+  const { light, text } = useStatus();
   const link = (to, label, icon, also) => <a href={`#/${to}`} aria-current={route === to || route === also ? 'page' : undefined}>{icon && <Icon name={icon} />}{label}</a>;
   return (
     <nav className="sommaire" aria-label="Kaion">
@@ -60,7 +61,7 @@ function Nav({ route, arg }) {
         <button type="button" className="lien" onClick={() => setOpen(true)}>{L('New playlist', 'Nouvelle playlist')}</button>
       </div>
       <a href="#/settings" className="pied" aria-current={route === 'settings' ? 'page' : undefined}>
-        <span className={`voyant ${mode === 'online' ? sync.status : 'local'}`} />{mode === 'online' ? status(sync) : L('On this device', 'Sur cet appareil')}</a>
+        <span className={`voyant ${light}`} />{text}</a>
       {open && <NewPlaylist onClose={() => setOpen(false)} />}
     </nav>
   );
@@ -78,6 +79,7 @@ export default function App() {
   const theme = useStore((s) => s.prefs.theme);
   const imports = useStore((s) => s.imports);
   const note = useStore((s) => s.toast);
+  const publishing = useStore((s) => s.publishing);
   const [sheet, setSheet] = useState(false);
   const [over, setOver] = useState(false);
   const page = useRef(null);
@@ -143,11 +145,20 @@ export default function App() {
     else if (!track(player().id) && ids.length && !['', 'loved'].includes(route)) cue(ids);
   }, [owner, ready, tracks, route, arg]);
 
+  // Un morceau à peine publié peut mettre un instant à arriver : on regarde une seconde fois.
+  const second = useRef(false);
+  useEffect(() => {
+    if (owner || !ready || route !== 'song' || track(arg) || second.current) return undefined;
+    second.current = true;
+    const t = setTimeout(load, 3000);
+    return () => clearTimeout(t);
+  }, [owner, ready, route, arg]);
+
   const busy = imports.done < imports.total;
   return (
     <div className={`kaion${sheet ? ' lecteur-ouvert' : ''}${owner ? '' : ' vitrine'}`}>
       {owner && <Nav route={route} arg={arg} />}
-      <main className="page" ref={page} inert={sheet || undefined}>{!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} />}{ready && <Page route={route} arg={arg} owner={owner} />}{!owner && <Foot />}</main>
+      <main className="page" ref={page} inert={sheet || undefined}>{!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} />}{owner && ready && route !== 'owner' && <SyncNote />}{ready && <Page route={route} arg={arg} owner={owner} />}{!owner && <Foot />}</main>
       <Panel open={sheet} onClose={closeSheet} />
       <MiniPlayer onOpen={openSheet} />
       <YouTubeStage />
@@ -155,6 +166,7 @@ export default function App() {
         {busy && <p className="import"><span>{L(`${imports.done + 1} of ${imports.total}`, `${imports.done + 1} sur ${imports.total}`)}</span>{imports.name}<progress max={imports.total} value={imports.done} /></p>}
         {note && <p>{note.text}{note.action && <button type="button" className="lien" onClick={() => { note.action.run(); set({ toast: null }); }}>{note.action.label}</button>}</p>}
       </div>
+      {owner && publishing && <PublishDialog key={publishing.ids.join() + publishing.step} ids={publishing.ids} step={publishing.step} />}
       {over && <div className="depot"><p>{route === 'playlist' ? L('Drop it here, into this playlist', 'Lâche ici, dans cette playlist') : L('Drop it here', 'Lâche ici')}</p></div>}
     </div>
   );

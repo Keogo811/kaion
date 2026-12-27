@@ -7,6 +7,7 @@ const GENRES = {
   rock: ['Rock', 'Rock'], metal: ['Metal', 'Metal'], electronic: ['Electronic', 'Électronique'], rap: ['Rap', 'Rap'], jazz: ['Jazz', 'Jazz'], chanson: ['French chanson', 'Chanson française'],
   ambient: ['Ambient', 'Ambiance'], choir: ['Choir', 'Chœur'], world: ['Around the world', 'Musiques du monde'],
 };
+export const genreKeys = () => Object.keys(GENRES);
 export const genreNames = () => Object.values(GENRES).map((g) => L(...g));
 export const genreLabel = (g) => (GENRES[g] ? L(...GENRES[g]) : g);
 /** Ce que Keogo a tapé, ramené au genre connu s'il existe. */

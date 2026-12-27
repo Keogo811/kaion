@@ -1,6 +1,6 @@
 // Le catalogue : un seul fichier privé qui contient toutes les fiches et les playlists.
 import { randomUUID } from 'node:crypto';
-import { get, put, del, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, put, del, list, BlobPreconditionFailedError } from '@vercel/blob';
 import { stop } from './http.js';
 
 const FILE = 'catalogue.json';
@@ -93,6 +93,8 @@ function cleaned(row, shape) {
   return { ...out, created_at: date(row.created_at), updated_at: date(row.updated_at), deleted: row.deleted === true };
 }
 
+const FILES = ['audio_path', 'cover_path', 'motion_path'];
+
 /** Intègre des fiches envoyées par le propriétaire. La modification la plus récente gagne. */
 export async function merge({ tracks = [], playlists = [] }) {
   const fresh = { tracks: tracks.map((r) => cleaned(r, TRACK)), playlists: playlists.map((r) => cleaned(r, PLAYLIST)) };
@@ -103,9 +105,15 @@ export async function merge({ tracks = [], playlists = [] }) {
       for (const row of fresh[table]) {
         const i = at.get(row.id);
         const old = data[table][i];
-        if (old && Date.parse(old.updated_at) > Date.parse(row.updated_at)) continue;
+        if (old && Date.parse(old.updated_at) > Date.parse(row.updated_at)) {
+          // Fiche plus ancienne, mais elle peut apporter un fichier qui manquait encore.
+          if (table === 'tracks' && !old.deleted && !row.deleted) for (const f of FILES) old[f] ||= row[f];
+          continue;
+        }
         if (table === 'tracks') {
-          for (const f of ['audio_path', 'cover_path', 'motion_path']) {
+          // Un appareil qui n'a pas encore le fichier ne doit pas l'effacer pour les autres.
+          if (!row.deleted) for (const f of FILES) row[f] ||= old?.[f] || null;
+          for (const f of FILES) {
             if (old?.[f] && (row.deleted || old[f] !== row[f])) trash.push(old[f]);
           }
           if (row.deleted) Object.assign(row, { audio_path: null, cover_path: null, motion_path: null, peaks: null, lyrics: '', translations: {}, romaji: null });
@@ -117,6 +125,41 @@ export async function merge({ tracks = [], playlists = [] }) {
   });
   if (result.length) await del(result).catch((e) => console.error('del', e));
   return state;
+}
+
+/* ---------- la place occupée ---------- */
+/** Vercel coupe l'accès 30 jours si le Go gratuit est dépassé : on s'arrête avant. */
+export const ROOM = 950_000_000;
+export const usedBy = (data) => data.tracks.reduce((sum, t) => sum + (!t.deleted && t.audio_path ? Number(t.size) || 0 : 0), 0);
+
+/** Parmi les fichiers rangés, ceux qu'une autre copie a remplacés. Un fichier que rien ne remplace n'est jamais jeté avant un mois. */
+export function leftovers(files, data, now = Date.now()) {
+  const rows = new Map(data.tracks.map((t) => [t.id, t]));
+  const field = { audio: 'audio_path', covers: 'cover_path', motion: 'motion_path' };
+  return files.filter(({ pathname, uploadedAt }) => {
+    const [, kind, id] = pathname.match(/^(audio|covers|motion)\/([0-9a-f-]{36})-\d+\.\w+$/) || [];
+    if (!kind) return false;
+    const used = rows.get(id)?.[field[kind]];
+    if (used === pathname) return false;
+    return now - new Date(uploadedAt).getTime() > (used ? DAY : 30 * DAY);
+  });
+}
+
+/** Fait l'inventaire du stockage et jette les doublons. Une seule lecture par millier de fichiers. */
+export async function inventory() {
+  const files = [];
+  let cursor;
+  do {
+    const page = await list({ limit: 1000, cursor });
+    files.push(...page.blobs);
+    cursor = page.hasMore ? page.cursor : null;
+  } while (cursor);
+  const { data } = await read();
+  const trash = new Set(leftovers(files, data).map((f) => f.pathname));
+  const old = [...trash];
+  for (let i = 0; i < old.length; i += 100) await del(old.slice(i, i + 100));
+  const kept = files.filter((f) => !trash.has(f.pathname));
+  return { bytes: kept.reduce((s, f) => s + f.size, 0), removed: old.length, files: kept.filter((f) => /^(audio|covers|motion)\//.test(f.pathname)).map((f) => [f.pathname, f.size]) };
 }
 
 /* ---------- ce que voit un visiteur ---------- */

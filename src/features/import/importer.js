@@ -1,5 +1,5 @@
 // Tout ce qui fait entrer de la musique dans Kaion.
-import { addTrack, getState, set, toast, addToPlaylist } from '../library/store';
+import { addTrack, editTrack, getState, keepAudio, set, toast, addToPlaylist, openPublish } from '../library/store';
 import { importer } from '../../shared/api';
 import { L } from '../../shared/lang';
 import { guessLanguage } from '../lyrics/text';
@@ -13,8 +13,12 @@ export async function importFile(file, extra = {}) {
   const { cover, mime, ...tags } = readTags(buffer, file.name);
   const info = { ...tags, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) };
   const twin = getState().tracks.find((t) => !t.deleted && t.size === file.size && t.title === info.title);
-  if (twin) return { row: twin, twin: true };
   const type = mime || (file.type.startsWith('audio/') ? file.type : null);
+  if (twin) {
+    // Le même morceau, annoncé par un autre appareil mais jamais arrivé : ce fichier le complète.
+    if (type && !twin.audio_path && !getState().onDevice.has(twin.id)) { await keepAudio(twin.id, new Blob([buffer], { type })); await editTrack(twin.id, { problem: null }); }
+    return { row: twin, twin: true };
+  }
   if (!type) throw new Error(L('This isn’t an audio file I can read.', 'Ce n’est pas un fichier audio reconnu.'));
   const blob = new Blob([buffer], { type });
   let sound = null;
@@ -58,7 +62,8 @@ export function importAll(jobs, playlistId) {
     if (added) parts.push(added > 1 ? L(`${added} songs added`, `${added} morceaux ajoutés`) : L('1 song added', '1 morceau ajouté'));
     if (twins) parts.push(L(`${twins} already there`, `${twins} déjà là`));
     if (bad) parts.push(L(`${bad} failed`, `${bad} en échec`));
-    toast(parts.join(', '));
+    set({ imports: { ...getState().imports, ids: fresh ? ids : [...(getState().imports.ids || []), ...ids] } });
+    toast(parts.join(', '), added ? { label: L('Publish', 'Publier'), run: () => openPublish(ids) } : undefined);
     return ids;
   });
   return chain;

@@ -3,7 +3,9 @@ import Dialog from '../../shared/Dialog';
 import Icon from '../../shared/Icon';
 import { L } from '../../shared/lang';
 import { songs } from '../../shared/format';
-import { useStore, addPlaylist, editPlaylist, deletePlaylist, addToPlaylist } from './store';
+import { useStore, addPlaylist, editPlaylist, deletePlaylist, addToPlaylist, openPublish } from './store';
+import { isWaiting } from './guess';
+import { PickToPublish } from './Publish';
 import TrackList, { keepAll } from './TrackList';
 import { Vignette } from './TrackRow';
 
@@ -14,10 +16,12 @@ const useTracks = () => {
 
 export function Library() {
   const tracks = useTracks();
+  const online = useStore((s) => s.mode === 'online');
   return (
     <TrackList tracks={tracks} name={L('Library', 'Bibliothèque')} from={L('Library', 'Bibliothèque')} empty={(
       <div className="vide">
         <p>{L('No flower has grown here yet. Drop your audio files on this page, or paste a YouTube link anywhere.', 'La première fleur n’a pas encore poussé. Dépose ici tes fichiers audio, ou colle un lien YouTube n’importe où dans la page.')}</p>
+        {online && <p>{L('Your songs are on another device? Open Kaion there, sign in, and leave the page open while it sends them.', 'Tes morceaux sont sur un autre appareil\u00a0? Ouvre Kaion là-bas, connecte-toi, et laisse la page ouverte pendant l’envoi.')}</p>}
         <a className="plein" href="#/add"><Icon name="plus" />{L('Add music', 'Ajouter de la musique')}</a>
       </div>
     )} />
@@ -32,10 +36,23 @@ export function Favorites() {
 
 export function Published() {
   const tracks = useTracks();
+  const [open, setOpen] = useState(false);
   const list = useMemo(() => tracks.filter((t) => t.published), [tracks]);
-  return <TrackList tracks={list} name={L('On the site', 'Sur le site')} from={L('On the site', 'Sur le site')}
-    note={<p><a href="/?visitor" target="_blank" rel="noreferrer">{L('See the site as a visitor', 'Voir le site comme un visiteur')}</a></p>}
-    empty={<p className="vide">{L('Nothing is public yet. Open the menu of a song and choose “Publish on the site”.', 'Rien n’est public pour l’instant. Ouvre le menu d’un morceau et choisis « Publier sur le site ».')}</p>} />;
+  const blind = list.filter(isWaiting).map((t) => t.id);
+  const add = <button type="button" className={list.length ? 'creux' : 'plein'} onClick={() => setOpen(true)}><Icon name="plus" />{L('Publish songs', 'Publier des morceaux')}</button>;
+  return (
+    <>
+      <TrackList tracks={list} name={L('On the site', 'Sur le site')} from={L('On the site', 'Sur le site')} extra={add}
+        note={(
+          <>
+            <p><a href="/?visitor" target="_blank" rel="noreferrer">{L('See the site as a visitor', 'Voir le site comme un visiteur')}</a></p>
+            {blind.length > 0 && <p className="erreur">{L(`${songs(blind.length)} hidden until you add a YouTube link.`, `${songs(blind.length)} invisible${blind.length > 1 ? 's' : ''} tant qu’il manque un lien YouTube.`)} <button type="button" className="lien" onClick={() => openPublish(blind, 'links')}>{L('Add the links', 'Ajouter les liens')}</button></p>}
+          </>
+        )}
+        empty={<div className="vide"><p>{tracks.length ? L('Nothing is public yet. Choose the songs you want to show.', 'Rien n’est public pour l’instant. Choisis les morceaux à montrer.') : L('Add some music first, then choose what to show here.', 'Ajoute d’abord de la musique, puis choisis ce que tu montres ici.')}</p>{tracks.length > 0 && add}</div>} />
+      {open && <PickToPublish onClose={() => setOpen(false)} />}
+    </>
+  );
 }
 
 export function Artists() {

@@ -8,6 +8,8 @@ import { share } from '../public/share';
 import { useCover } from '../library/covers';
 import { Vignette } from '../library/TrackRow';
 import { usePlayer, toggle, step, setVolume, jump, unqueue, moveQueue, sleep } from './engine';
+import Cadre from './Cadre';
+import { sense } from './vibration';
 import { Rivage, Shore, Time, Commands, useShown } from './Rive';
 import Fleur from './Fleur';
 
@@ -82,7 +84,7 @@ export function Panel({ open, start, onClose }) {
         <div className="attente"><Fleur track={NOBODY} interactive={false} /><p>{L('Pick a song and its flower will open here.', 'Choisis un morceau, sa fleur s’ouvrira ici.')}</p></div>
       ) : (
         <>
-          <div className="scene">{yt ? <div className="ecran" data-youtube="" /> : <Fleur track={track} cover={cover} />}</div>
+          <div className="scene">{yt ? <Cadre key={track.id} track={track} /> : <Fleur track={track} cover={cover} />}</div>
           <Shore track={track} />
           <div className="titre">
             <div><h2>{track.title}</h2><p>{track.artist || (yt ? 'YouTube' : (owner ? L('Unknown artist', 'Artiste inconnu') : ''))} <Time track={track} /></p></div>
@@ -113,7 +115,7 @@ export function MiniPlayer({ onOpen }) {
   const yt = track.source === 'youtube';
   return (
     <Rivage as="div" track={track} stage="barre" className={`mini${yt ? ' video' : ''}`}>
-      {yt && <div className="ecran" data-youtube="" />}
+      {yt && <Cadre key={track.id} track={track} />}
       <Shore track={track} />
       <div className="barre">
         <button type="button" className="ouvrir" onClick={() => onOpen(track)} aria-label={L(`Open the player: ${track.title}`, `Ouvrir le lecteur : ${track.title}`)}>
@@ -136,21 +138,36 @@ export function YouTubeStage() {
     if (!active) { el.style.visibility = 'hidden'; return undefined; }
     let frame;
     let was = '';
-    const place = () => {
-      frame = requestAnimationFrame(place);
+    let place = null;
+    let glide;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const follow = (now) => {
+      frame = requestAnimationFrame(follow);
       // Dans l'ordre : le lecteur ouvert, la page si la vidéo y est vue en entier, sinon la petite barre.
       const box = (sel) => { const s = document.querySelector(`${sel} [data-youtube]`); const r = s?.getBoundingClientRect(); return r?.width && getComputedStyle(s).visibility !== 'hidden' ? [s, r] : null; };
       const inPage = box('.page');
       const spot = (box('.ecoute') || (inPage && inPage[1].top > -16 && inPage[1].bottom < innerHeight ? inPage : null) || box('.mini'))?.[0];
-      if (!spot) { if (was) { el.style.visibility = 'hidden'; was = ''; } return; }
+      if (!spot) { if (was) { el.style.visibility = 'hidden'; was = ''; place = null; } return; }
+      if (!still) el.style.transform = `scale(${(1 + 0.012 * sense(now).kick).toFixed(4)})`; // l'écran bat avec les graves
       const r = spot.getBoundingClientRect();
-      const now = `${r.left}|${r.top}|${r.width}|${r.height}`;
-      if (now === was) return;
-      was = now;
+      const next = `${r.left}|${r.top}|${r.width}|${r.height}`;
+      if (next === was) return;
+      if (place && place !== spot && !still) {
+        // D'un emplacement à l'autre, la vidéo glisse au lieu de sauter.
+        el.classList.add('glisse');
+        clearTimeout(glide);
+        glide = setTimeout(() => el.classList.remove('glisse'), 520);
+      } else if (!place && !still) {
+        // Première apparition : le cœur rond de la fleur s'ouvre en écran.
+        const round = r.height / 2;
+        el.animate([{ clipPath: `inset(0 ${r.width / 2 - round}px round ${round}px)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { clipPath: 'inset(0 0 round 14px)', opacity: 1 }], { duration: 1300, easing: 'cubic-bezier(.16,1,.3,1)' });
+      }
+      place = spot;
+      was = next;
       Object.assign(el.style, { visibility: 'visible', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
     };
-    place();
-    return () => cancelAnimationFrame(frame);
+    follow(performance.now());
+    return () => { cancelAnimationFrame(frame); clearTimeout(glide); el.classList.remove('glisse'); };
   }, [active, id]);
   return <div id="youtube" ref={box} style={{ visibility: 'hidden' }} />;
 }

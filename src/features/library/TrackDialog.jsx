@@ -11,6 +11,24 @@ import { genreNames, genreLabel, genreKey } from '../../shared/genres';
 import LyricsEditor from '../lyrics/LyricsEditor';
 import { share } from '../public/share';
 import * as idb from '../../shared/idb';
+import { TINTS, speciesOf } from '../player/couleurs';
+import Ecoute from './Ecoute';
+
+const NAMES = () => ({
+  red: L('Red', 'Rouge'), coral: L('Coral', 'Corail'), gold: L('Gold', 'Doré'), lime: L('Lime', 'Citron vert'), jade: L('Jade', 'Jade'), teal: L('Teal', 'Turquoise'),
+  azure: L('Azure', 'Azur'), indigo: L('Indigo', 'Indigo'), violet: L('Violet', 'Violet'), magenta: L('Magenta', 'Magenta'), rose: L('Rose', 'Rose'), white: L('White', 'Blanc'),
+});
+function Tint({ track }) {
+  const names = NAMES();
+  const dot = (value, label, t) => (
+    <label key={value} title={label}><input type="radio" name="tint" value={value} defaultChecked={(track.tint || '') === value} /><span style={{ '--t': speciesOf(t).mid, '--p': speciesOf(t).tip }}><i className="cache">{label}</i></span></label>
+  );
+  return (
+    <fieldset className="teintes"><legend>{L('Colour of its flower', 'Couleur de sa fleur')}</legend>
+      <div>{dot('', L('Automatic', 'Automatique'), { ...track, tint: null })}{Object.keys(TINTS).map((k) => dot(k, names[k], { id: k, tint: k }))}</div>
+      <p className="aide">{L('The first one is automatic: it comes from the cover.', 'La première est automatique : elle vient de la pochette.')}</p></fieldset>
+  );
+}
 
 export function PlaylistPicker({ ids, onDone }) {
   const playlists = useStore((s) => s.playlists);
@@ -34,7 +52,7 @@ function Edit({ track, onClose }) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const patch = {
-      title: f.get('title').trim() || track.title, artist: f.get('artist').trim(), album: f.get('album').trim(), genre: genreKey(f.get('genre')),
+      title: f.get('title').trim() || track.title, artist: f.get('artist').trim(), album: f.get('album').trim(), genre: genreKey(f.get('genre')), tint: f.get('tint') || null,
       tags: [...new Set(f.get('tags').split(',').map((t) => t.trim()).filter(Boolean))],
     };
     if (art) {
@@ -55,6 +73,7 @@ function Edit({ track, onClose }) {
         const f = e.target.files[0];
         if (f) setArt(await prepareCover(f).catch(() => { toast(L('This image can’t be read.', 'Cette image est illisible.')); return null; }));
       }} /></label>
+      <Tint track={track} />
       <button type="submit" className="plein">{L('Save', 'Enregistrer')}</button>
     </form>
   );
@@ -77,10 +96,11 @@ export default function TrackDialog({ id, playlistId, onClose }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
   const item = (label, fn, className) => <li><button type="button" className={className} onClick={fn}>{label}</button></li>;
-  const titles = { playlist: L('Add to a playlist', 'Ajouter à une playlist') };
+  const titles = { sound: L('Its real sound', 'Son vrai son'), playlist: L('Add to a playlist', 'Ajouter à une playlist') };
   return (
     <Dialog title={titles[step] || track.title} onClose={onClose}>
       {step === 'edit' && <Edit track={track} onClose={onClose} />}
+      {step === 'sound' && <Ecoute track={track} onClose={onClose} />}
       {step === 'playlist' && <PlaylistPicker ids={[id]} onDone={onClose} />}
       {step === 'delete' && (
         <div className="fiche">
@@ -101,6 +121,7 @@ export default function TrackDialog({ id, playlistId, onClose }) {
           <li><a href={`#/song/${id}`} onClick={onClose}>{L('Open its page', 'Ouvrir sa page')}</a></li>
           {item(L('Edit details and cover', 'Modifier la fiche et la pochette'), () => setStep('edit'))}
           {item(L('Lyrics, translation, romaji', 'Paroles, traduction, romaji'), () => setStep('lyrics'))}
+          {track.youtube_id && item(track.motion_path || track.motion_local ? L('Measure its sound again', 'Mesurer de nouveau le son') : L('Give its flower the real sound', 'Donner à sa fleur le vrai son'), () => setStep('sound'))}
           {track.artist && <li><a href={`#/artist/${encodeURIComponent(track.artist)}`} onClick={onClose}>{L(`See ${track.artist}`, `Voir ${track.artist}`)}</a></li>}
           {track.source === 'file' && !here && track.audio_path && item(L('Keep on this device', 'Garder sur cet appareil'), then(() => keepOffline(track).then(() => toast(L('Kept on this device.', 'Gardé sur cet appareil.')), () => toast(L('It can’t be downloaded right now.', 'Téléchargement impossible pour le moment.')))))}
           {track.source === 'file' && here && track.audio_path && item(L('Remove from this device', 'Retirer de cet appareil'), then(() => dropAudio(id).then(() => toast(L('Removed from this device, still online.', 'Retiré de cet appareil, toujours en ligne.')))))}

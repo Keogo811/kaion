@@ -96,7 +96,7 @@ function translations(x) {
 const TRACK = {
   title: text(300), artist: text(300), album: text(300), source: (x) => (x === 'youtube' ? 'youtube' : 'file'),
   youtube_id: (x) => (/^[\w-]{11}$/.test(x || '') ? x : null), audio_path: path('audio'), cover_path: path('covers'), motion_path: path('motion'),
-  kind: (x) => (x === 'mine' || x === 'loved' ? x : null), genre: text(60), free: bool, romaji: (x) => kept(x),
+  kind: (x) => (x === 'mine' || x === 'loved' ? x : null), genre: text(60), free: bool, tint: (x) => (/^[a-z]{3,10}$/.test(x || '') ? x : null), romaji: (x) => kept(x),
   mime: maybe(60), size: number, duration: number, color: (x) => (/^#[0-9a-f]{6}$/.test(x || '') ? x : null), peaks: maybe(12_000),
   lyrics: text(40_000), language: (x) => (/^[a-z]{2}$/.test(x || '') ? x : null), translations, tags: words,
   favorite: bool, published: bool, origin: link, plays: (x) => number(x) || 0, played_at: (x) => (x ? date(x) : null),
@@ -190,7 +190,7 @@ export async function inventory() {
 /* ---------- ce que voit un visiteur ---------- */
 /** Musique des autres : sans licence libre, le visiteur ne reçoit ni le fichier ni les paroles, seulement le lecteur YouTube. */
 const borrowed = (t) => t.kind === 'loved' && !t.free;
-const PUBLIC = ['id', 'title', 'artist', 'album', 'source', 'youtube_id', 'duration', 'color', 'peaks', 'lyrics', 'language', 'translations', 'romaji', 'kind', 'genre', 'tags', 'created_at', 'updated_at'];
+const PUBLIC = ['id', 'title', 'artist', 'album', 'source', 'youtube_id', 'duration', 'color', 'tint', 'peaks', 'lyrics', 'language', 'translations', 'romaji', 'kind', 'genre', 'tags', 'created_at', 'updated_at'];
 const only = (row, names) => Object.fromEntries(names.map((n) => [n, row[n]]));
 export const isPublic = (t) => Boolean(t) && !t.deleted && t.published && (t.source === 'youtube' || borrowed(t) ? Boolean(t.youtube_id) : Boolean(t.audio_path));
 /** Le fichier, la pochette et les paroles eux-mêmes sont-ils publics ? */
@@ -198,8 +198,9 @@ export const isOpen = (t) => isPublic(t) && !borrowed(t);
 
 function forVisitor(t) {
   const row = { ...only(t, PUBLIC), kind: t.kind || 'mine', audio_path: null, cover_path: null, motion_path: null };
-  if (borrowed(t)) return { ...row, source: 'youtube', lyrics: '', translations: {}, romaji: null };
   const plain = (p) => (p ? p.replace(/\W/g, '') : null);
+  // Le mouvement n'est qu'une suite de 12 niveaux par instant : on ne peut pas en refaire la musique.
+  if (borrowed(t)) return { ...row, source: 'youtube', lyrics: '', translations: {}, romaji: null, motion_path: plain(t.motion_path) };
   return { ...row, audio_path: t.source === 'file' ? 'online' : null, cover_path: plain(t.cover_path), motion_path: plain(t.motion_path) };
 }
 

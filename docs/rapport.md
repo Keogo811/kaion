@@ -1,7 +1,7 @@
 # Rapport de projet — Kaion
 ### Un lieu pour mes chansons, et le lecteur de musique que je voulais
 
-*Version du 27 décembre 2026, après l'arc 4.0.*
+*Version du 27 décembre 2026, après l'arc 5.0.*
 
 ---
 
@@ -30,7 +30,7 @@ L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un ly
 
 - Un commit par arc terminé, nommé `Arc X.Y : description`.
 - Chaque série de changements passe par une branche et une pull request avant d'arriver sur `main`.
-- Les règles qui ne doivent jamais casser ont un test automatique (16 aujourd'hui).
+- Les règles qui ne doivent jamais casser ont un test automatique (18 aujourd'hui).
 - Les écrans sont essayés sur un banc local, avec un stockage simulé et des morceaux inventés, avant la mise en ligne.
 
 **Les étapes :**
@@ -43,6 +43,7 @@ L'idée visuelle tient en une image : **chaque chanson a sa fleur**. C'est un ly
 | 27 décembre 2026 | 3.0 | Deux salles, jardin de fleurs, fleur qui vibre avec le vrai son, romaji. |
 | 27 décembre 2026 | 3.1 et 3.2 | Synchronisation fiable, publication simplifiée, README et rapport. |
 | 27 décembre 2026 | 4.0 | La rive la nuit : le site des visiteurs et le lecteur reprennent le décor né sur mon portfolio. |
+| 27 décembre 2026 | 5.0 | Une couleur par chanson, vidéo YouTube au cœur de la fleur, vibration plus sensible. |
 
 La numérotation des arcs repart de 1.0 avec la refonte. Celle-ci a été développée avec Claude, un assistant IA d'Anthropic ; les chansons, la direction et les choix sont de Keogo.
 
@@ -55,7 +56,7 @@ La numérotation des arcs repart de 1.0 avec la refonte. Celle-ci a été dével
 
 ## 3. Stack technique et architecture
 
-**Stack :** React 19 et Vite pour le site, fonctions Vercel pour le serveur, Vercel Blob pour les fichiers. Pas de bibliothèque d'interface, pas de routeur, pas de base de données. Environ 5 100 lignes de code et 640 de styles.
+**Stack :** React 19 et Vite pour le site, fonctions Vercel pour le serveur, Vercel Blob pour les fichiers. Pas de bibliothèque d'interface, pas de routeur, pas de base de données. Environ 5 700 lignes de code et 650 de styles.
 
 Le système repose sur **huit briques** :
 1. le site des visiteurs ;
@@ -70,9 +71,10 @@ Le système repose sur **huit briques** :
 ### 3.1. Le site des visiteurs (`src/features/public`)
 
 - **Une rive, la nuit.** L'accueil est une scène plein écran : le nom en géant, la grande fleur, la rive et son reflet dans l'eau. Le jardin des chansons est dessous.
-- **Deux salles.** « My songs » a des fleurs rouges, « Songs I love » des fleurs dorées, rangées par genre. Une salle vide ne s'affiche pas.
+- **Deux salles**, « My songs » et « Songs I love », rangées par genre. Une salle vide ne s'affiche pas.
 - **Une page par chanson**, avec ses paroles posées sur la rive et un lien à partager.
 - **Le lecteur suit le visiteur.** Dès que la scène n'est plus à l'écran, une petite rive reste en bas de page.
+- **Une couleur par chanson.** Elle vient de la pochette, ou d'un choix dans la fiche. L'eau, la lumière et les boutons la suivent.
 - **La nuit par défaut**, le jour en un clic pour le jardin, anglais ou français.
 - **Un retour depuis « Owner »** : un visiteur qui s'égare sur la page de connexion peut revenir aux chansons.
 - **Rien à modifier.** Le visiteur ne reçoit que les morceaux publiés, et aucun bouton de gestion.
@@ -103,11 +105,11 @@ Deux sources de son : un fichier (gardé sur l'appareil ou en ligne), ou le **le
 | La lueur au ras de l'eau | L'endroit où en est la chanson |
 | Les cercles dans l'eau | Les coups de batterie, et les pétales qui tombent |
 
-**Le principe :** à l'import, le navigateur découpe le son en **12 bandes, 20 fois par seconde**, et range le résultat dans un petit fichier. Pendant l'écoute, la fleur relit ce fichier à l'instant exact du son.
+**Le principe :** à l'import, le navigateur découpe le son en **12 bandes, 20 fois par seconde**, et range le résultat dans un petit fichier. Pendant l'écoute, la fleur relit ce fichier à l'instant exact du son. Ces niveaux ne permettent pas de refaire la musique : les visiteurs les reçoivent aussi pour les chansons des autres, sans leur fichier.
 
 **Pourquoi ne pas analyser le son en direct :** il faudrait faire passer la musique par le dessin. Le moindre ralentissement s'entendrait, et la lecture écran verrouillé deviendrait fragile. Avec un fichier préparé, le son reste intact et tout le monde voit le même mouvement.
 
-**Limites :** les 15 premières minutes seulement, et rien pour YouTube, dont le son n'est pas lisible. La fleur a alors une forme inventée, toujours la même pour une vidéo donnée.
+**Limites :** les 15 premières minutes seulement, et YouTube ne laisse pas lire son son. Un simple lien reçoit donc une forme et un rythme inventés, toujours les mêmes pour une vidéo donnée, jusqu'à ce que je lui donne le vrai mouvement (voir 5.11).
 
 ### 3.5. Les paroles (`src/features/lyrics`)
 
@@ -244,6 +246,17 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 
 **Solution :** l'instant demandé pendant le chargement est retenu, puis appliqué dès que le fichier est prêt.
 
+### 5.11. Des vidéos vivantes
+
+**Problème :** dans « Songs I love », la vidéo était un simple rectangle, et rien ne vibrait.
+
+**Solution :** le cœur rond de la fleur s'ouvre en écran, et les étamines, les pétales et la lumière de l'image bougent tout autour. Rien ne passe devant la vidéo, comme YouTube le demande. Pour le mouvement, trois cas :
+- **j'ai le fichier de la chanson :** son vrai mouvement est envoyé aux visiteurs, pas le fichier ;
+- **je n'ai que le lien :** sur ordinateur, Kaion peut écouter la vidéo une fois, pendant que l'onglet partage son audio, et n'en garder que les niveaux. Montrer un fichier marche aussi ;
+- **je n'ai encore rien fait :** la fleur suit un rythme inventé.
+
+Limite : si le fichier et la vidéo ne sont pas la même version, la fleur est décalée.
+
 ---
 
 ## 6. Ce qui est vérifié, et ce qui ne l'est pas encore
@@ -258,9 +271,12 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 - reprise après coupure, session finie, stockage fermé ;
 - cinq écritures simultanées du catalogue, sans perte ;
 - refus de toute modification sans mot de passe ;
-- la rive de l'arc 4.0, sur six tailles d'écran, du téléphone au grand écran.
+- la rive, sur six tailles d'écran, du téléphone au grand écran ;
+- la vidéo dans la fleur, avec un faux lecteur YouTube ;
+- l'écoute unique d'une vidéo, avec un son de synthèse.
 
 **Pas encore vérifié :**
+- l'écoute unique sur une vraie vidéo YouTube ;
 - lecture YouTube des deux chansons de « Songs I love » : refusée depuis un navigateur de serveur, à essayer sur un appareil normal ;
 - installation et usage quotidien sur un téléphone Android ;
 - import réel depuis Internet Archive.
@@ -271,7 +287,7 @@ Présenter des chansons d'autres artistes demande une règle claire. Elle est ap
 
 - **Une rive la nuit** pour les visiteurs, née sur mon portfolio puis branchée ici sur le vrai son. Chez moi, la bibliothèque garde son papier, et la rive est dans le lecteur.
 - **Le lycoris comme lecteur** : la fleur n'est pas un décor, elle montre le morceau et permet de s'y déplacer.
-- **Rouge pour ce que je fais, doré pour ce que j'aime.**
+- **Une couleur par chanson**, tirée de sa pochette. Une vidéo devient le cœur de sa fleur.
 - **Une bibliothèque qui appartient à l'appareil** avant d'appartenir au serveur : sans internet, elle marche encore.
 - **Dire les pannes en clair** : « 12 morceaux n'ont pas pu partir » plutôt qu'un voyant rouge.
 - **Pas de style standard** : polices anciennes (IM Fell, Gelasio), grain de papier, aucune bibliothèque d'interface.

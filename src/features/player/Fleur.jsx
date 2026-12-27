@@ -60,14 +60,14 @@ export default function Fleur({ track, cover, interactive = true }) {
       const begin = performance.now();
       paint(ctx, c.width, { shape, at, open, clock, colors, pale, ...(live && !still ? { bands: f.bands, bass: f.bass, kick: f.kick } : {}) });
       if (!still) breathe(ctx, c.width / 1000, dt, live ? f : null);
-      if (heart.current) heart.current.style.transform = live && !still ? `scale(${(1 + 0.05 * f.kick + 0.018 * f.bass).toFixed(4)})` : '';
+      if (heart.current) heart.current.style.transform = live && !still ? `scale(${(1 + 0.085 * f.kick + 0.03 * f.bass).toFixed(4)})` : '';
       cost += (performance.now() - begin - cost) * 0.05;
     }
 
     /** Une onde à chaque coup grave, un peu de pollen quand les aigus brillent. */
     function breathe(g, u, dt, f) {
-      if (f?.hit > 0.3 && waves.length < 3) waves.push({ r: 200, a: 0.5 * f.hit });
-      if (f && pollen.length < 26 && Math.random() < (f.bands[9] + f.bands[10]) * dt * 7) {
+      if (f?.hit > 0.22 && waves.length < 5) waves.push({ r: 200, a: 0.5 * f.hit });
+      if (f && pollen.length < 38 && Math.random() < (f.bands[9] + f.bands[10]) * dt * 11) {
         const a = Math.random() * TAU;
         pollen.push({ a, r: 400, v: 26 + Math.random() * 34, life: 1, s: 2.4 + Math.random() * 3, w: Math.random() * TAU });
       }

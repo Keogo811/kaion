@@ -7,11 +7,11 @@
 
 Kaion is two things in one place. For visitors, it is where I show the songs I make and the songs I love. For me, it is a private music player, without ads, that follows me from PC to phone and still works without internet.
 
-Each song has its own flower, a red spider lily (*Lycoris radiata*). Its stamens are drawn from the volume of the song, one per moment. When the music plays, the flower vibrates with the real sound.
+Each song has its own flower, a red spider lily (*Lycoris radiata*). Its stamens are drawn from the volume of the song, one per moment. When the music plays, the flower vibrates with the real sound. Its colour comes from the cover of the song, or from a choice of mine.
 
 A visitor finds it at night, on the bank of a river. The whole width of the bank is the whole song: each stem is an instant, and the flower is reflected in the water.
 
-![The visitor's home page while a song plays: a giant title, the red flower, and the riverbank (demo data)](docs/images/visitor.webp)
+![The visitor's home page while a song plays: a giant title, the flower, and the riverbank (demo data)](docs/images/visitor.webp)
 
 ---
 
@@ -19,7 +19,7 @@ A visitor finds it at night, on the bank of a river. The whole width of the bank
 
 | | |
 |---|---|
-| **Status** | Online. Four arcs since the rebuild of December 2026. |
+| **Status** | Online. Five arcs since the rebuild of December 2026. |
 | **Languages** | English first, French one click away. |
 | **Who can edit** | One person. The server checks every change. |
 | **Budget** | 0 €. Free Vercel plan, no other account needed. |
@@ -31,10 +31,11 @@ A visitor finds it at night, on the bank of a river. The whole width of the bank
 
 ## For visitors
 
-- **Two rooms.** *My songs* has red flowers. *Songs I love*, by other artists, has golden ones, sorted by genre.
+- **Two rooms.** *My songs*, and *Songs I love*, by other artists, sorted by genre.
 - **Lyrics that follow the voice.** The line being sung lights up, and a click on a line jumps to it.
 - **Translation and romaji.** One button translates the lyrics. For Japanese songs, another adds the reading in Latin letters.
-- **The riverbank is the progress bar.** Its stems redden as the song goes on. Touch one, on the bank or on the flower, to go to that moment.
+- **The riverbank is the progress bar.** Its stems take the colours of the song as it goes on. Touch one, on the bank or on the flower, to go to that moment.
+- **Videos bloom too.** Songs by others play in YouTube's official player. The heart of the flower opens into a screen, and stems and petals move all around it, never over it.
 - **The player never leaves.** Once the big scene is out of view, a slim strip of the same bank stays at the bottom of the page.
 - **Night by default, day in one click**, a queue, a sleep timer, and a link to share each song.
 
@@ -42,7 +43,7 @@ A visitor finds it at night, on the bank of a river. The whole width of the bank
 
 | Songs I love (demo data) | Its garden (demo data) |
 |---|---|
-| ![The golden room: same bank, golden flower](docs/images/loved.webp) | ![Below, the songs sorted by genre, with the player strip](docs/images/garden.webp) |
+| ![A YouTube song: the video sits in the middle of its flower](docs/images/loved.webp) | ![Below, the songs sorted by genre, with the player strip](docs/images/garden.webp) |
 
 ![Kaion on a phone: home, garden, lyrics (demo data)](docs/images/phone.webp)
 
@@ -56,6 +57,8 @@ Behind a password, Kaion becomes a full player. A song is **private until it is 
 
 - **Add music** from files or folders (MP3, M4A, AAC, FLAC, OGG, WAV), direct audio links, free recordings from the Internet Archive, or YouTube videos and playlists.
 - **Publish** with the eye on each row: whose song is it, which genre, done.
+- **Choose the colour** of a flower, or let the cover decide.
+- **Give a YouTube song its real movement**: Kaion listens to the video once on a computer, or reads a file you pick, and keeps only 12 levels, 20 times per second.
 - **Place the lyrics** on the voice by pressing Space at the start of each line.
 - **Find everything everywhere.** The library syncs between devices. Songs kept on a device play without internet.
 
@@ -126,7 +129,7 @@ The whole catalogue is one JSON file. Each write states which version it replace
 ```bash
 npm install
 npm run dev      # the interface only
-npm test         # 16 tests
+npm test         # 18 tests
 npm run lint
 ```
 

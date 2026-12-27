@@ -2,7 +2,7 @@
 import { get } from '@vercel/blob';
 import { fail, guard, query } from '../server/http.js';
 import { isOwner } from '../server/owner.js';
-import { findTrack, isId, isOpen } from '../server/catalogue.js';
+import { findTrack, isId, isOpen, isPublic } from '../server/catalogue.js';
 import { readLink } from '../server/links.js';
 
 export const GET = guard(async (req) => {
@@ -10,9 +10,9 @@ export const GET = guard(async (req) => {
   const id = q.get('id');
   if (!isId(id)) return fail('id');
   const owner = isOwner(req);
-  const track = await findTrack(id, (t) => owner || isOpen(t));
-  if (!track) return fail('missing', 404);
   const kind = q.get('kind');
+  const track = await findTrack(id, (t) => owner || (kind === 'motion' ? isPublic(t) : isOpen(t)));
+  if (!track) return fail('missing', 404);
   const small = kind === 'cover' || kind === 'motion';
   const path = { cover: track.cover_path, motion: track.motion_path }[kind] || (small ? null : track.audio_path);
   if (!path) return fail('missing', 404);

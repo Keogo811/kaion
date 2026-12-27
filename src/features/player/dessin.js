@@ -2,12 +2,7 @@
 import { levels } from '../import/analyse';
 
 const TAU = Math.PI * 2;
-/** Rouge : les chansons de Keogo. Doré : celles des autres. */
-export const SPECIES = {
-  mine: { deep: '#a30f1d', mid: '#e4303c', tip: '#ff8a80', played: '#ff5a5f' },
-  loved: { deep: '#a8690c', mid: '#e9a52a', tip: '#ffe09a', played: '#ffc34d' },
-};
-export const speciesOf = (t) => SPECIES[t?.kind === 'loved' ? 'loved' : 'mine'];
+export { speciesOf } from './couleurs';
 
 /** Relief de remplacement (YouTube, fichier illisible) : toujours le même pour un morceau donné. */
 function invented(seed, count) {
@@ -52,7 +47,7 @@ export function paint(ctx, S, o) {
   for (let p = 0; p < 6; p++) {
     const voice = bands ? bands[3 + p] : 0;
     const a0 = (p / 6) * TAU + 0.3 + Math.sin(clock * 0.35 + p) * 0.022 + kick * 0.03 * (p % 2 ? 1 : -1);
-    const reach = (250 + 192 * open + 26 * bass + 16 * kick + 14 * Math.sin(p * 2.3)) * u;
+    const reach = (250 + 192 * open + 34 * bass + 30 * kick + 14 * Math.sin(p * 2.3)) * u;
     const left = [];
     const right = [];
     const spine = [];
@@ -61,7 +56,7 @@ export function paint(ctx, S, o) {
       const t = i / fine;
       // La nervure part droite puis tourne ; la pointe revient vers le cœur, et frémit avec la voix.
       const r = 190 * u + (reach - 190 * u) * (Math.sin(t * turn) / Math.sin(Math.min(Math.PI / 2, turn)));
-      const a = a0 - open * (0.62 + 0.12 * voice) * t ** 1.7 + voice * 0.05 * t * t * Math.sin(clock * 11 + p * 1.9 - t * 5);
+      const a = a0 - open * (0.62 + 0.12 * voice) * t ** 1.7 + voice * 0.1 * t * t * Math.sin(clock * 12 + p * 1.9 - t * 5);
       const w = 33 * u * Math.sin(Math.PI * t ** 0.72) ** 0.8 + 1.5 * u;
       const ruffle = 1 + 0.2 * Math.sin(t * 34 + p * 1.7 + voice * 1.6);
       const [nx, ny, x, y] = [-Math.sin(a), Math.cos(a), Math.cos(a) * r, Math.sin(a) * r];
@@ -89,7 +84,7 @@ export function paint(ctx, S, o) {
 
   // Les étamines : une par tranche du morceau, dans le sens des aiguilles d'une montre.
   // Trois couronnes de fréquences se suivent autour du cœur, graves et aigus en miroir.
-  const root = (232 + 9 * kick) * u;
+  const root = (232 + 15 * kick) * u;
   ctx.lineCap = 'round';
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5) / count;
@@ -99,22 +94,22 @@ export function paint(ctx, S, o) {
     const low = Math.floor(pos);
     const sound = bands ? bands[low] * (1 - pos + low) + bands[Math.min(11, low + 1)] * (pos - low) : 0;
     const near = bands ? Math.max(0, 1 - Math.abs(t - at) * 26) : 0;
-    const h = (52 + 172 * shape[i]) * (0.42 + 0.58 * open) * (0.94 + 0.13 * near) * u + sound ** 1.4 * (62 + 34 * shape[i]) * u;
-    const curl = (0.17 + 0.13 * shape[i]) * open + Math.sin(clock * 0.9 + i * 0.5) * 0.01 + sound * 0.022 * Math.sin(clock * 30 + i * 2.3);
+    const h = (52 + 172 * shape[i]) * (0.42 + 0.58 * open) * (0.94 + 0.13 * near) * u + sound ** 1.25 * (104 + 46 * shape[i]) * u;
+    const curl = (0.17 + 0.13 * shape[i]) * open + Math.sin(clock * 0.9 + i * 0.5) * 0.01 + sound * 0.042 * Math.sin(clock * 32 + i * 2.3);
     const played = t <= at;
     const [cx, cy, sx, sy] = [Math.cos(a), Math.sin(a), Math.cos(a + curl), Math.sin(a + curl)];
     const far = root + h;
     const tip = far > 420 * u ? 420 * u + (far - 420 * u) * 0.45 : far; // reste dans le cadre
-    ctx.strokeStyle = played ? colors.played : pale;
+    ctx.strokeStyle = played ? colors.run[Math.floor(t * 24)] : pale;
     ctx.fillStyle = ctx.strokeStyle;
     ctx.globalAlpha = played ? 1 : Math.min(0.95, rest + 0.42 * sound);
-    ctx.lineWidth = ((played ? 4.2 : 3) + 1.4 * sound) * u * (o.weight || 1);
+    ctx.lineWidth = ((played ? 4.2 : 3) + 1.9 * sound) * u * (o.weight || 1);
     ctx.beginPath();
     ctx.moveTo(cx * root, cy * root);
     ctx.quadraticCurveTo(cx * (root + (tip - root) * 0.72), cy * (root + (tip - root) * 0.72), sx * tip, sy * tip);
     ctx.stroke();
     ctx.beginPath();
-    ctx.ellipse(sx * tip, sy * tip, ((played ? 9 : 6.4) + 4 * sound) * u * (o.weight || 1), (4 + 1.6 * sound) * u * (o.weight || 1), a + curl + 1.2, 0, TAU);
+    ctx.ellipse(sx * tip, sy * tip, ((played ? 9 : 6.4) + 5.5 * sound) * u * (o.weight || 1), (4 + 1.6 * sound) * u * (o.weight || 1), a + curl + 1.2, 0, TAU);
     ctx.fill();
   }
   ctx.restore();

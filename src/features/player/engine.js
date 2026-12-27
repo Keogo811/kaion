@@ -22,7 +22,18 @@ export const player = () => state;
 function set(patch) { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); }
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 /** L'instant réel du son, à la milliseconde : la fleur vibre dessus. */
-export const exactTime = () => (loaded && loaded.id === state.id && !audio.paused ? audio.currentTime : state.time);
+export const exactTime = () => {
+  if (loaded && loaded.id === state.id && !audio.paused) return audio.currentTime;
+  return state.playing && !state.waiting && onYouTube() && ytAt.id === state.id ? drift(performance.now()) : state.time;
+};
+// YouTube ne donne l'heure que quatre fois par seconde : entre deux, on la prolonge.
+let ytAt = { id: null, time: 0, at: 0 };
+const drift = (now) => ytAt.time + (now - ytAt.at) / 1000;
+function settle(time) {
+  const now = performance.now();
+  const guess = ytAt.id === state.id ? drift(now) : -9;
+  ytAt = { id: state.id, time: Math.abs(time - guess) > 0.4 ? time : guess + (time - guess) * 0.12, at: now };
+}
 export const usePlayer = (pick) => useSyncExternalStore(subscribe, () => pick(state));
 
 /* ---------- mémoire de la dernière écoute ---------- */
@@ -147,7 +158,7 @@ async function start(id, at = 0, autoplay = true) {
       if (autoplay) p.loadVideoById({ videoId: ytVideo, startSeconds: wish });
       else p.cueVideoById({ videoId: ytVideo, startSeconds: wish });
       clearInterval(ytTimer);
-      ytTimer = setInterval(() => { if (onYouTube() && state.playing) tick(p.getCurrentTime?.() || 0); }, 250);
+      ytTimer = setInterval(() => { if (onYouTube() && state.playing) { const t = p.getCurrentTime?.() || 0; if (state.waiting) ytAt.id = null; else settle(t); tick(t); } }, 250);
     } catch (e) { if (mine === request) trouble(e.message); }
     return;
   }
@@ -340,7 +351,7 @@ export function seek(time) {
   const to = Math.max(0, Math.min(time, state.duration || time));
   set({ time: to });
   wish = to;
-  if (onYouTube()) { if (ytVideo) yt?.seekTo?.(to, true); } else if (loaded?.id === state.id) audio.currentTime = to;
+  if (onYouTube()) { if (ytVideo) yt?.seekTo?.(to, true); ytAt.id = null; } else if (loaded?.id === state.id) audio.currentTime = to;
   remember();
   session();
 }

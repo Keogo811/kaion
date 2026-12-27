@@ -1,0 +1,134 @@
+// Le catalogue : un seul fichier privé qui contient toutes les fiches et les playlists.
+import { randomUUID } from 'node:crypto';
+import { get, put, del, BlobPreconditionFailedError } from '@vercel/blob';
+import { stop } from './http.js';
+
+const FILE = 'catalogue.json';
+const DAY = 86_400_000;
+export const storeReady = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+
+let memory = { data: null, etag: null, at: 0 };
+
+/** `age` : ancienneté acceptée, en millisecondes. 0 = relire la vraie version. */
+export async function read(age = 0) {
+  if (!storeReady()) throw stop('setup', 503);
+  if (memory.data && Date.now() - memory.at < age) return memory;
+  const res = await get(FILE, { access: 'private', useCache: false });
+  memory = res
+    ? { data: await new Response(res.stream).json(), etag: res.blob.etag, at: Date.now() }
+    : { data: { id: randomUUID(), tracks: [], playlists: [] }, etag: null, at: Date.now() };
+  return memory;
+}
+
+/** Cherche un morceau. S'il manque ou n'est pas public, vérifie sur une version plus fraîche : il vient peut-être d'arriver. */
+export async function findTrack(id, accept) {
+  const look = ({ data }) => data.tracks.find((t) => t.id === id && !t.deleted && accept(t));
+  return look(await read(20_000)) || look(await read(2_000)) || null;
+}
+
+/** Lit, modifie, réécrit. Si un autre appareil a écrit entre-temps, on recommence. */
+export async function change(edit) {
+  for (let i = 0; i < 5; i++) {
+    const { data, etag } = await read();
+    const next = structuredClone(data);
+    const result = await edit(next);
+    const limit = Date.now() - 90 * DAY;
+    for (const t of ['tracks', 'playlists']) next[t] = next[t].filter((r) => !r.deleted || Date.parse(r.updated_at) > limit);
+    const today = new Date().toISOString().slice(0, 10);
+    const options = { access: 'private', addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 };
+    if (etag && data.day !== today) {
+      // Une copie de secours par jour de la semaine.
+      await put(`secours/${new Date().getUTCDay()}.json`, JSON.stringify(data), { ...options, allowOverwrite: true });
+    }
+    next.day = today;
+    try {
+      const done = await put(FILE, JSON.stringify(next), { ...options, ...(etag ? { ifMatch: etag } : { allowOverwrite: false }) });
+      memory = { data: next, etag: done.etag, at: Date.now() };
+      return { result, ...memory };
+    } catch (e) {
+      memory.at = 0;
+      const clash = e instanceof BlobPreconditionFailedError || (!etag && /already exists/i.test(e.message));
+      if (!clash) throw e;
+      await new Promise((r) => { setTimeout(r, 80 + Math.random() * 200 * (i + 1)); });
+    }
+  }
+  throw stop('busy', 409);
+}
+
+/* ---------- ce qu'une fiche a le droit de contenir ---------- */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const isId = (x) => typeof x === 'string' && UUID.test(x);
+const text = (max) => (x) => (typeof x === 'string' ? x.slice(0, max) : '');
+const maybe = (max) => (x) => (typeof x === 'string' && x ? x.slice(0, max) : null);
+const number = (x) => (Number.isFinite(x) && x >= 0 ? x : null);
+const bool = (x) => x === true;
+const date = (x) => { const d = new Date(x); return Number.isNaN(d.getTime()) ? new Date(0).toISOString() : d.toISOString(); };
+const path = (kind) => (x, row) => (typeof x === 'string' && new RegExp(`^${kind}/${row.id}[\\w-]*\\.[a-z0-9]{2,4}$`).test(x) ? x : null);
+const link = (x) => (typeof x === 'string' && /^https?:\/\//.test(x) ? x.slice(0, 2000) : null);
+const words = (x) => (Array.isArray(x) ? x.filter((w) => typeof w === 'string').slice(0, 30).map((w) => w.slice(0, 60)) : []);
+function translations(x) {
+  const out = {};
+  for (const lang of ['en', 'fr']) {
+    const v = x?.[lang];
+    if (v && typeof v.text === 'string') out[lang] = { of: String(v.of).slice(0, 20), text: v.text.slice(0, 40_000), hand: v.hand === true };
+  }
+  return out;
+}
+
+const TRACK = {
+  title: text(300), artist: text(300), album: text(300), source: (x) => (x === 'youtube' ? 'youtube' : 'file'),
+  youtube_id: (x) => (/^[\w-]{11}$/.test(x || '') ? x : null), audio_path: path('audio'), cover_path: path('covers'),
+  mime: maybe(60), size: number, duration: number, color: (x) => (/^#[0-9a-f]{6}$/.test(x || '') ? x : null), peaks: maybe(12_000),
+  lyrics: text(40_000), language: (x) => (/^[a-z]{2}$/.test(x || '') ? x : null), translations, tags: words,
+  favorite: bool, published: bool, origin: link, plays: (x) => number(x) || 0, played_at: (x) => (x ? date(x) : null),
+};
+const PLAYLIST = { name: text(200), track_ids: (x) => (Array.isArray(x) ? x.filter(isId).slice(0, 5000) : []), published: bool };
+
+function cleaned(row, shape) {
+  if (!isId(row?.id)) throw stop('row', 400);
+  const out = { id: row.id };
+  for (const [name, fix] of Object.entries(shape)) out[name] = fix(row[name], out);
+  return { ...out, created_at: date(row.created_at), updated_at: date(row.updated_at), deleted: row.deleted === true };
+}
+
+/** Intègre des fiches envoyées par le propriétaire. La modification la plus récente gagne. */
+export async function merge({ tracks = [], playlists = [] }) {
+  const fresh = { tracks: tracks.map((r) => cleaned(r, TRACK)), playlists: playlists.map((r) => cleaned(r, PLAYLIST)) };
+  const { result, ...state } = await change((data) => {
+    const trash = [];
+    for (const table of ['tracks', 'playlists']) {
+      const at = new Map(data[table].map((r, i) => [r.id, i]));
+      for (const row of fresh[table]) {
+        const i = at.get(row.id);
+        const old = data[table][i];
+        if (old && Date.parse(old.updated_at) > Date.parse(row.updated_at)) continue;
+        if (table === 'tracks') {
+          for (const f of ['audio_path', 'cover_path']) {
+            if (old?.[f] && (row.deleted || old[f] !== row[f])) trash.push(old[f]);
+          }
+          if (row.deleted) Object.assign(row, { audio_path: null, cover_path: null, peaks: null, lyrics: '', translations: {} });
+        }
+        if (i === undefined) { at.set(row.id, data[table].length); data[table].push(row); } else data[table][i] = row;
+      }
+    }
+    return trash;
+  });
+  if (result.length) await del(result).catch((e) => console.error('del', e));
+  return state;
+}
+
+/* ---------- ce que voit un visiteur ---------- */
+const PUBLIC = ['id', 'title', 'artist', 'album', 'source', 'youtube_id', 'duration', 'color', 'peaks', 'lyrics', 'language', 'translations', 'tags', 'created_at', 'updated_at'];
+const only = (row, names) => Object.fromEntries(names.map((n) => [n, row[n]]));
+export const isPublic = (t) => Boolean(t) && !t.deleted && t.published && (t.source === 'youtube' || Boolean(t.audio_path));
+
+export function showcase(data) {
+  const tracks = data.tracks.filter(isPublic);
+  const seen = new Set(tracks.map((t) => t.id));
+  return {
+    tracks: tracks.map((t) => ({ ...only(t, PUBLIC), audio_path: t.source === 'file' ? 'online' : null, cover_path: t.cover_path ? t.cover_path.replace(/\W/g, '') : null })),
+    playlists: data.playlists.filter((p) => !p.deleted && p.published)
+      .map((p) => ({ ...only(p, ['id', 'name', 'created_at', 'updated_at']), track_ids: p.track_ids.filter((id) => seen.has(id)) }))
+      .filter((p) => p.track_ids.length),
+  };
+}

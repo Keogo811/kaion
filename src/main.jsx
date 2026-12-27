@@ -1,13 +1,15 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom'; // On importe le routeur
+import { createRoot } from 'react-dom/client';
 import App from './app/App';
-import './index.css';
+import { load } from './features/library/store';
+import { startSync } from './features/sync/sync';
+import { restore } from './features/player/engine';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter> {/* On enveloppe App avec le routeur */}
-      <App />
-    </BrowserRouter>
-  </React.StrictMode>
-);
+load()
+  .then(() => { restore(); startSync(); })
+  .catch(() => { document.getElementById('root').dataset.panne = 'Ce navigateur bloque le stockage. Kaion en a besoin pour ranger ta musique (évite la navigation privée).'; });
+
+createRoot(document.getElementById('root')).render(<App />);
+
+if ('serviceWorker' in navigator && !import.meta.env?.DEV) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

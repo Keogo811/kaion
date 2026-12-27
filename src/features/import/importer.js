@@ -21,7 +21,8 @@ export async function importFile(file, extra = {}) {
   if (file.size < HEAVY) sound = await analyse(buffer).catch(() => null);
   if (!sound) sound = { duration: await durationOf(blob), peaks: null };
   const art = cover ? await prepareCover(cover).catch(() => null) : null;
-  const row = await addTrack({ ...info, ...sound, language: info.lyrics ? guessLanguage(info.lyrics) : null, mime: type, size: file.size, color: art?.color ?? null }, blob, art?.blob);
+  const { motion, ...measures } = sound;
+  const row = await addTrack({ ...info, ...measures, language: info.lyrics ? guessLanguage(info.lyrics) : null, mime: type, size: file.size, color: art?.color ?? null }, blob, art?.blob, motion);
   return { row };
 }
 

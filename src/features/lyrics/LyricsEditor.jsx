@@ -13,6 +13,7 @@ const REACTION = 0.18; // le doigt arrive toujours un peu après la voix
 function Writing({ track, onClose, onSync }) {
   const [text, setText] = useState(track.lyrics);
   const [language, setLanguage] = useState(track.language || '');
+  const [romaji, setRomaji] = useState(track.romaji?.text || '');
   const [words, setWords] = useState(() => Object.fromEntries(['en', 'fr'].map((l) => [l, track.translations?.[l]?.text || ''])));
   const save = async (then) => {
     const lines = readLyrics(text);
@@ -25,7 +26,9 @@ function Writing({ track, onClose, onSync }) {
       const touched = words[l] !== old.text;
       if (same || touched) translations[l] = { of, text: words[l], hand: old.hand || touched };
     }
-    await editTrack(track.id, { lyrics: text.trim(), language: language || (text.trim() ? guessLanguage(text) : null), translations });
+    const rewritten = romaji !== (track.romaji?.text || '');
+    const spelled = track.romaji && romaji.trim() && (same || rewritten) ? { of, text: romaji, hand: track.romaji.hand || rewritten } : null;
+    await editTrack(track.id, { lyrics: text.trim(), language: language || (text.trim() ? guessLanguage(text) : null), translations, romaji: spelled });
     then();
   };
   return (
@@ -40,6 +43,7 @@ function Writing({ track, onClose, onSync }) {
         <label key={l}>{L(`${languageName(l)} translation, same number of lines`, `Traduction en ${languageName(l)}, même nombre de lignes`)}
           <textarea rows="6" value={words[l]} onChange={(e) => setWords({ ...words, [l]: e.target.value })} /></label>
       ))}
+      {track.romaji && <label>{L('Romaji, same number of lines', 'Romaji, même nombre de lignes')}<textarea rows="6" value={romaji} onChange={(e) => setRomaji(e.target.value)} /></label>}
       <div className="outils">
         <button type="submit" className="plein">{L('Save', 'Enregistrer')}</button>
         <button type="button" className="creux" disabled={!text.trim()} onClick={() => save(onSync)}>{L('Save and sync with the voice', 'Enregistrer et caler sur la voix')}</button>
@@ -103,12 +107,9 @@ function Syncing({ track, onClose }) {
     const was = find(track.id).translations || {};
     const old = mark(base);
     const translations = {};
-    for (const [l, v] of Object.entries(was)) {
-      if (v.of !== old) continue;
-      const rows = v.text.split('\n').filter((_, i) => !isTimed(out) || base[i]?.words);
-      translations[l] = { ...v, of: mark(kept), text: rows.join('\n') };
-    }
-    await editTrack(track.id, { lyrics: writeLyrics(kept), translations });
+    const follow = (v) => (v?.of === old ? { ...v, of: mark(kept), text: v.text.split('\n').filter((_, i) => !isTimed(out) || base[i]?.words).join('\n') } : null);
+    for (const [l, v] of Object.entries(was)) { const n = follow(v); if (n) translations[l] = n; }
+    await editTrack(track.id, { lyrics: writeLyrics(kept), translations, romaji: follow(find(track.id).romaji) });
     onClose();
   };
   const done = step >= sung.length;

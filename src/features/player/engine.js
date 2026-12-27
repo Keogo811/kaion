@@ -21,6 +21,8 @@ const listeners = new Set();
 export const player = () => state;
 function set(patch) { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); }
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+/** L'instant réel du son, à la milliseconde : la fleur vibre dessus. */
+export const exactTime = () => (loaded && loaded.id === state.id && !audio.paused ? audio.currentTime : state.time);
 export const usePlayer = (pick) => useSyncExternalStore(subscribe, () => pick(state));
 
 /* ---------- mémoire de la dernière écoute ---------- */

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Icon from '../shared/Icon';
-import { L, useLang, setLang } from '../shared/lang';
-import { useStore, useOwner, set, setPref, editTrack, track, playlist } from '../features/library/store';
+import { L, useLang } from '../shared/lang';
+import { useStore, useOwner, set, editTrack, track, playlist } from '../features/library/store';
 import { Library, Favorites, Published, Artists, Artist, Playlists, Playlist, NewPlaylist } from '../features/library/views';
 import AddView, { importLinks } from '../features/import/AddView';
 import { importFiles } from '../features/import/importer';
 import { parseYouTube } from '../features/import/links';
 import { Panel, MiniPlayer, YouTubeStage } from '../features/player/Player';
 import { player, toggle, seek, step, cue } from '../features/player/engine';
-import Showcase, { PublicPlaylist } from '../features/public/Showcase';
+import Showcase, { PublicPlaylist, Sign, Foot } from '../features/public/Showcase';
 import SongPage from '../features/public/SongPage';
 import Login from '../features/owner/Login';
 import Settings, { status } from '../features/owner/Settings';
@@ -24,7 +24,7 @@ if (shared) history.replaceState(null, '', '/#/add');
 function Page({ route, arg, owner }) {
   if (route === 'song') return <SongPage key={arg} id={arg} />;
   if (route === 'owner') return <Login />;
-  if (!owner) return route === 'playlist' ? <PublicPlaylist id={arg} /> : <Showcase />;
+  if (!owner) return route === 'playlist' ? <PublicPlaylist id={arg} /> : <Showcase room={route === 'loved' ? 'loved' : 'mine'} />;
   if (route === 'favourites') return <Favorites />;
   if (route === 'published') return <Published />;
   if (route === 'artists') return <Artists />;
@@ -62,20 +62,6 @@ function Nav({ route, arg }) {
       <a href="#/settings" className="pied" aria-current={route === 'settings' ? 'page' : undefined}>
         <span className={`voyant ${mode === 'online' ? sync.status : 'local'}`} />{mode === 'online' ? status(sync) : L('On this device', 'Sur cet appareil')}</a>
       {open && <NewPlaylist onClose={() => setOpen(false)} />}
-    </nav>
-  );
-}
-
-function VisitorBar() {
-  const lang = useLang();
-  const theme = useStore((s) => s.prefs.theme);
-  const dark = theme === 'nuit' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  return (
-    <nav className="bandeau" aria-label={L('Site', 'Site')}>
-      <button type="button" className="lien" lang={lang === 'en' ? 'fr' : 'en'} onClick={() => setLang(lang === 'en' ? 'fr' : 'en')}>{lang === 'en' ? 'Français' : 'English'}</button>
-      <button type="button" className="lien" onClick={() => setPref({ theme: dark ? 'jour' : 'nuit' })}>{dark ? L('Day', 'Jour') : L('Night', 'Nuit')}</button>
-      <a href="https://keogo811.github.io/portfolio/">{L('About Keogo', 'Qui est Keogo')}</a>
-      <a href="#/owner">{L('Owner', 'Propriétaire')}</a>
     </nav>
   );
 }
@@ -154,14 +140,14 @@ export default function App() {
     if (owner || !ready) return;
     const ids = tracks.map((t) => t.id);
     if (route === 'song' && track(arg) && !player().playing) cue(ids, arg);
-    else if (!track(player().id) && ids.length) cue(ids);
+    else if (!track(player().id) && ids.length && !['', 'loved'].includes(route)) cue(ids);
   }, [owner, ready, tracks, route, arg]);
 
   const busy = imports.done < imports.total;
   return (
     <div className={`kaion${sheet ? ' lecteur-ouvert' : ''}${owner ? '' : ' vitrine'}`}>
       {owner && <Nav route={route} arg={arg} />}
-      <main className="page" ref={page} inert={sheet || undefined}>{ready && <Page route={route} arg={arg} owner={owner} />}{!owner && <VisitorBar />}</main>
+      <main className="page" ref={page} inert={sheet || undefined}>{!owner && <Sign room={route === 'loved' ? 'loved' : route === '' ? 'mine' : null} />}{ready && <Page route={route} arg={arg} owner={owner} />}{!owner && <Foot />}</main>
       <Panel open={sheet} onClose={closeSheet} />
       <MiniPlayer onOpen={openSheet} />
       <YouTubeStage />

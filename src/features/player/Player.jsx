@@ -82,9 +82,11 @@ export function Panel({ open, onClose }) {
   const [tab, setTab] = useState(null);
   const pick = (t) => setTab(tab === t ? null : t);
   const pull = useRef(null);
-  const yt = track?.source === 'youtube';
+  const cued = usePlayer((p) => p.cued);
+  const yt = track?.source === 'youtube' && !cued; // avant la première lecture, la fleur accueille
+  const words = owner || track?.lyrics;
   return (
-    <aside className={`ecoute${open ? ' ouverte' : ''}${tab ? ' avec' : ''}${yt ? ' video' : ''}`} style={{ '--pochette': track?.color || undefined }} aria-label={L('Now playing', 'Lecture en cours')}>
+    <aside className={`ecoute ${track?.kind === 'loved' ? 'loved' : 'mine'}${open ? ' ouverte' : ''}${tab ? ' avec' : ''}${yt ? ' video' : ''}`} style={{ '--pochette': track?.color || (track?.kind === 'loved' ? '#4a330c' : undefined) }} aria-label={L('Now playing', 'Lecture en cours')}>
       <header onPointerDown={(e) => { pull.current = e.clientY; }} onPointerUp={(e) => { if (pull.current !== null && e.clientY - pull.current > 50) onClose(); pull.current = null; }}>
         <button type="button" className="ico fermer" aria-label={L('Close the player', 'Réduire le lecteur')} onClick={onClose}><Icon name="down" /></button>
         <p>{track ? from : ''}</p>
@@ -108,12 +110,12 @@ export function Panel({ open, onClose }) {
             <button type="button" className="ico" aria-pressed={repeat !== 'off'} aria-label={L(...REPEAT[repeat])} title={L(...REPEAT[repeat])} onClick={cycleRepeat}><Icon name="repeat" />{repeat === 'one' && <sup>1</sup>}</button>
           </div>
           <div className="onglets">
-            <button type="button" aria-expanded={tab === 'words'} onClick={() => pick('words')}><Icon name="words" />{L('Lyrics', 'Paroles')}</button>
+            {words && <button type="button" aria-expanded={tab === 'words'} onClick={() => pick('words')}><Icon name="words" />{L('Lyrics', 'Paroles')}</button>}
             <button type="button" aria-expanded={tab === 'queue'} onClick={() => pick('queue')}><Icon name="list" />{L('Queue', 'File')}</button>
             <button type="button" aria-expanded={tab === 'sleep'} className={asleep ? 'actif' : undefined} onClick={() => pick('sleep')}><Icon name="moon" />{L('Sleep', 'Veille')}</button>
             <label className="volume"><Icon name="volume" /><input type="range" min="0" max="1" step="0.02" value={volume} aria-label="Volume" style={{ '--fait': `${volume * 100}%` }} onChange={(e) => setVolume(Number(e.target.value))} /></label>
           </div>
-          {tab && <div className="tiroir">{tab === 'words' ? <Lyrics key={track.id} track={track} /> : tab === 'queue' ? <Queue /> : <Sleep />}</div>}
+          {tab && (tab !== 'words' || words) && <div className="tiroir">{tab === 'words' ? <Lyrics key={track.id} track={track} /> : tab === 'queue' ? <Queue /> : <Sleep />}</div>}
         </>
       )}
     </aside>
@@ -154,6 +156,8 @@ export function YouTubeStage() {
       frame = requestAnimationFrame(place);
       const spot = [...document.querySelectorAll('[data-youtube]')].find((s) => {
         const r = s.getBoundingClientRect();
+        // Dans la page, la vidéo doit être vue en entier ; sinon elle passe dans le petit lecteur.
+        if (s.closest('.page')) return r.width && !document.querySelector('.lecteur-ouvert') && r.top > -16 && r.bottom < innerHeight;
         return r.width && r.top < innerHeight - 40 && getComputedStyle(s).visibility !== 'hidden';
       });
       if (!spot) { if (was) { el.style.visibility = 'hidden'; was = ''; } return; }

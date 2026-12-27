@@ -58,6 +58,7 @@ export async function upload(kind, id, ext, blob) {
 
 export const mediaUrl = (id) => `/api/media?id=${id}`;
 export const coverUrlOf = (t) => `/api/media?kind=cover&id=${t.id}&v=${encodeURIComponent(t.cover_path)}`;
+export const motionUrl = (t) => `/api/media?kind=motion&id=${t.id}&v=${encodeURIComponent(t.motion_path)}`;
 export async function download(id, kind = 'audio') {
   if (kind === 'audio') {
     // En direct depuis le stockage ; s'il refuse, en passant par le site.
@@ -66,4 +67,5 @@ export async function download(id, kind = 'audio') {
   return (await call(`media?id=${id}&kind=${kind}&through=1`)).blob();
 }
 export const importer = (kind, url) => post('importer', { kind, url });
+export const romajiOnServer = async (body) => (await post('romaji', body)).json();
 export const translateOnServer = async (id, to) => (await post('translate', { id, to })).json();

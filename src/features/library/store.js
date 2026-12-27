@@ -103,12 +103,12 @@ export const editTrack = (id, patch) => edit('tracks', id, patch);
 export const noteTrack = (id, patch) => edit('tracks', id, patch, true);
 export const editPlaylist = (id, patch) => edit('playlists', id, patch);
 
-export async function addTrack(data, audio, cover) {
+export async function addTrack(data, audio, cover, motion) {
   const now = new Date().toISOString();
   const row = {
     id: crypto.randomUUID(), title: L('Untitled', 'Sans titre'), artist: '', album: '', source: 'file', youtube_id: null,
     audio_path: null, cover_path: null, mime: null, size: null, duration: null, color: null, peaks: null,
-    lyrics: '', language: null, translations: {}, tags: [], favorite: false, published: false, origin: null, plays: 0, played_at: null, created_at: now, updated_at: now, deleted: false,
+    lyrics: '', language: null, translations: {}, tags: [], favorite: false, published: false, kind: null, genre: '', free: false, romaji: null, motion_path: null, origin: null, plays: 0, played_at: null, created_at: now, updated_at: now, deleted: false,
     ...data, dirty: true,
   };
   if (audio) {
@@ -116,6 +116,7 @@ export async function addTrack(data, audio, cover) {
     set({ onDevice: new Set(state.onDevice).add(row.id) });
   }
   if (cover) { await idb.put('covers', row.id, cover); row.cover_local = true; }
+  if (motion) { await idb.put('meta', `motion.${row.id}`, motion); row.motion_local = true; }
   await store('tracks', row);
   announce();
   return row;
@@ -130,6 +131,7 @@ export async function deleteTrack(id) {
   await editTrack(id, { deleted: true });
   await dropAudio(id);
   await idb.del('covers', id);
+  await idb.del('meta', `motion.${id}`);
 }
 
 export async function addPlaylist(name, track_ids = []) {
@@ -162,7 +164,7 @@ export const available = (t, online = navigator.onLine) =>
   Boolean(t) && (t.source === 'youtube' ? online : state.onDevice.has(t.id) || Boolean(t.audio_path && online));
 
 /* ---------- réglages de cet appareil ---------- */
-const PREFS = { theme: 'auto', keepPlayed: true, translate: false };
+const PREFS = { theme: 'auto', keepPlayed: true, translate: false, romaji: false };
 let prefs = PREFS;
 try { prefs = { ...PREFS, ...JSON.parse(localStorage.getItem('kaion.prefs')) }; } catch { /* réglages par défaut */ }
 state.prefs = prefs;

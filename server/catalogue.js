@@ -66,18 +66,20 @@ const date = (x) => { const d = new Date(x); return Number.isNaN(d.getTime()) ? 
 const path = (kind) => (x, row) => (typeof x === 'string' && new RegExp(`^${kind}/${row.id}[\\w-]*\\.[a-z0-9]{2,4}$`).test(x) ? x : null);
 const link = (x) => (typeof x === 'string' && /^https?:\/\//.test(x) ? x.slice(0, 2000) : null);
 const words = (x) => (Array.isArray(x) ? x.filter((w) => typeof w === 'string').slice(0, 30).map((w) => w.slice(0, 60)) : []);
+const kept = (v) => (v && typeof v.text === 'string' ? { of: String(v.of).slice(0, 20), text: v.text.slice(0, 40_000), hand: v.hand === true } : null);
 function translations(x) {
   const out = {};
   for (const lang of ['en', 'fr']) {
-    const v = x?.[lang];
-    if (v && typeof v.text === 'string') out[lang] = { of: String(v.of).slice(0, 20), text: v.text.slice(0, 40_000), hand: v.hand === true };
+    const v = kept(x?.[lang]);
+    if (v) out[lang] = v;
   }
   return out;
 }
 
 const TRACK = {
   title: text(300), artist: text(300), album: text(300), source: (x) => (x === 'youtube' ? 'youtube' : 'file'),
-  youtube_id: (x) => (/^[\w-]{11}$/.test(x || '') ? x : null), audio_path: path('audio'), cover_path: path('covers'),
+  youtube_id: (x) => (/^[\w-]{11}$/.test(x || '') ? x : null), audio_path: path('audio'), cover_path: path('covers'), motion_path: path('motion'),
+  kind: (x) => (x === 'mine' || x === 'loved' ? x : null), genre: text(60), free: bool, romaji: (x) => kept(x),
   mime: maybe(60), size: number, duration: number, color: (x) => (/^#[0-9a-f]{6}$/.test(x || '') ? x : null), peaks: maybe(12_000),
   lyrics: text(40_000), language: (x) => (/^[a-z]{2}$/.test(x || '') ? x : null), translations, tags: words,
   favorite: bool, published: bool, origin: link, plays: (x) => number(x) || 0, played_at: (x) => (x ? date(x) : null),
@@ -103,10 +105,10 @@ export async function merge({ tracks = [], playlists = [] }) {
         const old = data[table][i];
         if (old && Date.parse(old.updated_at) > Date.parse(row.updated_at)) continue;
         if (table === 'tracks') {
-          for (const f of ['audio_path', 'cover_path']) {
+          for (const f of ['audio_path', 'cover_path', 'motion_path']) {
             if (old?.[f] && (row.deleted || old[f] !== row[f])) trash.push(old[f]);
           }
-          if (row.deleted) Object.assign(row, { audio_path: null, cover_path: null, peaks: null, lyrics: '', translations: {} });
+          if (row.deleted) Object.assign(row, { audio_path: null, cover_path: null, motion_path: null, peaks: null, lyrics: '', translations: {}, romaji: null });
         }
         if (i === undefined) { at.set(row.id, data[table].length); data[table].push(row); } else data[table][i] = row;
       }
@@ -118,15 +120,26 @@ export async function merge({ tracks = [], playlists = [] }) {
 }
 
 /* ---------- ce que voit un visiteur ---------- */
-const PUBLIC = ['id', 'title', 'artist', 'album', 'source', 'youtube_id', 'duration', 'color', 'peaks', 'lyrics', 'language', 'translations', 'tags', 'created_at', 'updated_at'];
+/** Musique des autres : sans licence libre, le visiteur ne reçoit ni le fichier ni les paroles, seulement le lecteur YouTube. */
+const borrowed = (t) => t.kind === 'loved' && !t.free;
+const PUBLIC = ['id', 'title', 'artist', 'album', 'source', 'youtube_id', 'duration', 'color', 'peaks', 'lyrics', 'language', 'translations', 'romaji', 'kind', 'genre', 'tags', 'created_at', 'updated_at'];
 const only = (row, names) => Object.fromEntries(names.map((n) => [n, row[n]]));
-export const isPublic = (t) => Boolean(t) && !t.deleted && t.published && (t.source === 'youtube' || Boolean(t.audio_path));
+export const isPublic = (t) => Boolean(t) && !t.deleted && t.published && (t.source === 'youtube' || borrowed(t) ? Boolean(t.youtube_id) : Boolean(t.audio_path));
+/** Le fichier, la pochette et les paroles eux-mêmes sont-ils publics ? */
+export const isOpen = (t) => isPublic(t) && !borrowed(t);
+
+function forVisitor(t) {
+  const row = { ...only(t, PUBLIC), kind: t.kind || 'mine', audio_path: null, cover_path: null, motion_path: null };
+  if (borrowed(t)) return { ...row, source: 'youtube', lyrics: '', translations: {}, romaji: null };
+  const plain = (p) => (p ? p.replace(/\W/g, '') : null);
+  return { ...row, audio_path: t.source === 'file' ? 'online' : null, cover_path: plain(t.cover_path), motion_path: plain(t.motion_path) };
+}
 
 export function showcase(data) {
   const tracks = data.tracks.filter(isPublic);
   const seen = new Set(tracks.map((t) => t.id));
   return {
-    tracks: tracks.map((t) => ({ ...only(t, PUBLIC), audio_path: t.source === 'file' ? 'online' : null, cover_path: t.cover_path ? t.cover_path.replace(/\W/g, '') : null })),
+    tracks: tracks.map(forVisitor),
     playlists: data.playlists.filter((p) => !p.deleted && p.published)
       .map((p) => ({ ...only(p, ['id', 'name', 'created_at', 'updated_at']), track_ids: p.track_ids.filter((id) => seen.has(id)) }))
       .filter((p) => p.track_ids.length),

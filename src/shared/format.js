@@ -6,7 +6,7 @@ export function clock(s) {
   return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(t % 60).padStart(2, '0')}`;
 }
 export function length(s) {
-  const m = Math.round(s / 60);
+  const m = Math.max(1, Math.round(s / 60));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 export const count = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;

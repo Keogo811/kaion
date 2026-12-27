@@ -44,10 +44,10 @@ function Archive() {
     <>
       <form className="duo" onSubmit={(e) => { e.preventDefault(); search(new FormData(e.currentTarget).get('q')); }}>
         <label className="cache" htmlFor="archive">Chercher dans Internet Archive</label>
-        <input id="archive" name="q" type="search" placeholder="folk japonais, marche militaire…" />
+        <input id="archive" name="q" type="search" placeholder="military march, folk song…" />
         <button type="submit" className="plein" disabled={busy}>{busy ? 'Recherche' : 'Chercher'}</button>
       </form>
-      {found?.length === 0 && <p>Rien de libre à ce nom. Essaie des mots anglais, plus courants là-bas.</p>}
+      {found?.length === 0 && <p>Rien de libre à ce nom. Essaie moins de mots, ou en anglais.</p>}
       {found?.length > 0 && (
         <ul className="trouve">{found.map((item) => (
           <li key={item.id}>
@@ -103,7 +103,7 @@ export default function AddView({ shared }) {
         </section>
         <section>
           <h2>Archives libres</h2>
-          <p>Des enregistrements anciens, folk, militaires ou rares sur Internet Archive, sous licence libre. Eux deviennent de vrais fichiers, à garder hors ligne.</p>
+          <p>Des enregistrements anciens, folk, militaires ou rares sur Internet Archive, avec la licence indiquée par la personne qui les a publiés. Eux deviennent de vrais fichiers, à garder hors ligne. Cherche plutôt en anglais.</p>
           <Archive />
         </section>
       </div>

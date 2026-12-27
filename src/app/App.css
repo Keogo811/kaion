@@ -300,7 +300,7 @@ input[type=range]::-moz-range-thumb{width:.95rem;height:.95rem;border:0;border-r
   .avec .scene{flex:.62 1 0}
   .tiroir{flex:1 1 0}
   .avis{bottom:calc(8.6rem + var(--bas))}
-  .lecteur-ouvert .avis{bottom:auto;top:calc(1rem + var(--haut))}
+  .lecteur-ouvert .avis,.kaion:has(.mini.video) .avis{bottom:auto;top:calc(1rem + var(--haut))}
   .seuil{grid-template-columns:1fr;gap:1rem;padding-block:calc(1rem + var(--haut)) 2rem;justify-items:center}
   .seuil .fleur{width:min(78vw,44dvh)}
 }

@@ -1,4 +1,4 @@
-// Internet Archive : enregistrements dont la licence permet le téléchargement.
+// Internet Archive : enregistrements publiés avec une licence libre.
 import { reach, importLink } from './importer';
 
 const one = (x) => (Array.isArray(x) ? x[0] : x) || '';
@@ -6,9 +6,12 @@ const one = (x) => (Array.isArray(x) ? x[0] : x) || '';
 export async function searchArchive(words) {
   const safe = words.replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
   if (!safe) return [];
-  const q = `(${safe}) AND mediatype:audio AND licenseurl:* AND format:MP3 AND NOT access-restricted-item:true`;
+  // Les livres audio et les émissions noient la musique : on les écarte.
+  const talk = ['librivoxaudio', 'audio_bookspoetry', 'podcasts', 'audio_podcast', 'radioprograms', 'audio_news', 'audio_religion', 'radio-aporee-maps'].join(' OR ');
+  const q = `(title:(${safe}) OR subject:(${safe}) OR creator:(${safe})) AND mediatype:audio AND licenseurl:* AND format:MP3`
+    + ` AND NOT access-restricted-item:true AND NOT collection:(${talk})`;
   const fields = ['identifier', 'title', 'creator', 'year', 'licenseurl'].map((f) => `fl[]=${f}`).join('&');
-  const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&${fields}&sort[]=${encodeURIComponent('downloads desc')}&rows=24&output=json`;
+  const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&${fields}&rows=40&output=json`;
   const { response } = await (await reach('json', url)).json();
   return response.docs.map((d) => ({ id: d.identifier, title: one(d.title), artist: one(d.creator), year: d.year, license: licenseName(one(d.licenseurl)) }));
 }

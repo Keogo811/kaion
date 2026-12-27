@@ -1,63 +1,196 @@
+[![Kaion: songs by Keogo, and a player of his own](docs/images/banner.webp)](https://kaion-mauve.vercel.app)
+
 # Kaion
+### A home for my songs, and the music player I wanted
 
-https://kaion-mauve.vercel.app
+**Listen: [kaion-mauve.vercel.app](https://kaion-mauve.vercel.app)**
 
-Le site où je présente mes chansons, et mon lecteur de musique personnel sur PC et téléphone. Chaque morceau y a sa fleur : un lycoris dont chaque étamine est un instant de la musique.
+Kaion is two things in one place. For visitors, it is where I show the songs I make and the songs I love. For me, it is a private music player, without ads, that follows me from PC to phone and still works without internet.
 
-## Deux visages
+Each song has its own flower, a red spider lily (*Lycoris radiata*). Its stamens are drawn from the volume of the song, one per moment. When the music plays, the flower vibrates with the real sound.
 
-- **Visiteur** : deux salles, « My songs » (fleurs rouges) et « Songs I love » (fleurs dorées), rangées par genre. Il écoute, lit les paroles qui suivent la voix, les traduit, partage un lien. Il ne peut rien modifier.
-- **Propriétaire** (lien « Owner », mot de passe) : bibliothèque complète, imports, playlists, paroles, publication. Un morceau est privé tant qu'il n'est pas publié. Les chansons d'autres artistes passent par le lecteur officiel de YouTube, sauf licence libre : leur fichier et leurs paroles ne sont jamais envoyés aux visiteurs.
+![The visitor's home page, with the room "My songs"](docs/images/visitor.webp)
 
-Le site est en anglais, avec le français au choix.
+---
 
-## Ce qu'il fait
+## At a glance
 
-- **Ajouter** : fichiers ou dossiers (MP3, M4A, FLAC, OGG, WAV), liens audio directs, enregistrements libres d'Internet Archive, vidéos et playlists YouTube (lecteur officiel).
-- **Écouter** : file d'attente, mélange, boucle, minuterie de veille, écran verrouillé, écoute sans internet des morceaux gardés sur l'appareil.
-- **Paroles** : lues dans le fichier ou collées, puis calées sur la voix en appuyant sur Espace à chaque ligne. La traduction est faite une fois, gardée, et peut être corrigée. Pour le japonais, un bouton ajoute le romaji (dictionnaire kuromoji, sur le serveur).
-- **La fleur** : à l'import, le son est découpé en 12 bandes, 20 fois par seconde. La fleur relit ce fichier pendant l'écoute, sans toucher au son.
+| | |
+|---|---|
+| **Status** | Online. Three arcs since the rebuild of December 2026. |
+| **Languages** | English first, French one click away. |
+| **Who can edit** | One person. The server checks every change. |
+| **Budget** | 0 €. Free Vercel plan, no other account needed. |
+| **Stack** | React 19, Vite, Vercel Functions, Vercel Blob. No UI library, no router, no database. |
+| **Runs on** | Any recent browser. Installs as an app on Android and PC. |
+| **Method** | Small testable steps, one commit per arc: `Arc X.Y`. |
 
-## Lancer
+---
+
+## For visitors
+
+- **Two rooms.** *My songs* has red flowers. *Songs I love*, by other artists, has golden ones, sorted by genre.
+- **Lyrics that follow the voice.** The line being sung lights up, and a click on a line jumps to it.
+- **Translation and romaji.** One button translates the lyrics. For Japanese songs, another adds the reading in Latin letters.
+- **The flower is the progress bar.** Its stamens redden as the song goes on. Touch one to go to that moment.
+- **Day or night paper**, a queue, a sleep timer, and a link to share each song.
+
+![Lyrics in Japanese with romaji and English translation, while the song plays](docs/images/lyrics.webp)
+
+| Night | Songs I love (demo data) |
+|---|---|
+| ![The same page on night paper](docs/images/night.webp) | ![The golden room, sorted by genre](docs/images/loved.webp) |
+
+![Kaion on a phone: home, lyrics, player (demo data)](docs/images/phone.webp)
+
+---
+
+## For the owner
+
+Behind a password, Kaion becomes a full player. A song is **private until it is published**.
+
+![The private library: a red or golden eye marks the songs visible on the site (demo data)](docs/images/library.webp)
+
+- **Add music** from files or folders (MP3, M4A, AAC, FLAC, OGG, WAV), direct audio links, free recordings from the Internet Archive, or YouTube videos and playlists.
+- **Publish** with the eye on each row: whose song is it, which genre, done.
+- **Place the lyrics** on the voice by pressing Space at the start of each line.
+- **Find everything everywhere.** The library syncs between devices. Songs kept on a device play without internet.
+
+| Publishing (demo data) | Placing the lyrics (demo data) |
+|---|---|
+| ![Two big choices, then the genre](docs/images/publish.webp) | ![Each press of Space gives a line its time](docs/images/sync-lyrics.webp) |
+
+<sub>The screenshots of the visitor's home, night page and lyrics come from the real site on 27 December 2026. Those marked "demo data" use invented songs and artists: my private library stays private.</sub>
+
+---
+
+## Whose music is it?
+
+Showing songs by other artists needs a clear rule, and the server enforces it:
+
+- **My songs**: visitors hear my file and read my lyrics.
+- **Songs I love**: visitors hear them through YouTube's official player. My file and its lyrics are never sent to them.
+- **Exception**: public domain, free licence, or permission given. A box to tick when publishing.
+
+Kaion does not download from YouTube.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    V["Visitor"] -->|public songs only| API
+    O["Owner’s PC and phone"] <-->|password, then session cookie| API
+    O <--> L[("On the device<br/>IndexedDB")]
+    API["Vercel Functions"] <--> C[("catalogue.json<br/>private")]
+    API -->|short-lived links| B[("Vercel Blob<br/>audio, covers, motion")]
+    O -->|direct upload| B
+    V -->|temporary link| B
+    V -.->|songs I love| Y["YouTube<br/>official player"]
+    API -.-> T["MyMemory<br/>translation"]
+    API -.-> K["kuromoji<br/>Japanese dictionary"]
+```
+
+### The flower
+
+When a song is added, the browser cuts its sound into **12 frequency bands, 20 times per second**, and stores the result in a small file. During playback, the flower reads that file at the exact time of the audio. The sound itself never passes through the drawing, so a slow animation cannot make the music crackle, and visitors see the same movement. For YouTube videos, whose sound cannot be read, the shape of the flower is invented from the song's identifier.
+
+### Sync
+
+The owner's library lives on the device first, then goes online.
+
+1. The list of songs leaves first, so the other devices know at once what is coming.
+2. Then the files, one song after another. Each arrival is written down immediately: an interrupted upload resumes where it stopped.
+3. A file that fails is marked on its row and does not hold back the others.
+4. If two devices changed the same song, the latest change wins. A missing file never erases an existing one.
+
+The whole catalogue is one JSON file. Each write states which version it replaces; if another device wrote in between, the server reads again and retries.
+
+### Security
+
+- One password, stored only in Vercel. Sessions last 180 days in a signed cookie that scripts cannot read. Changing the password signs every device out.
+- Hiding a button protects nothing: **every write is checked on the server**, and so is every private file.
+- Audio links expire after 6 hours. A song taken off the site stops being served within about 20 seconds.
+- The import function refuses addresses inside private networks.
+
+---
+
+## Quick start
+
+**Requirements:** Node 22 or 24, and a free Vercel account.
 
 ```bash
 npm install
-npm run dev
+npm run dev      # the interface only
+npm test         # 15 tests
+npm run lint
 ```
 
-`npm test` lance les tests, `npm run lint` vérifie le code. `npm run dev` ne lance pas les fonctions du serveur : pour les essayer en local, utiliser `vercel dev`.
+`npm run dev` does not start the server functions. Use `vercel dev` to try them locally.
 
-## Brancher le stockage en ligne
+**Connecting the online storage:**
 
-1. Vercel, projet Kaion, **Storage** : créer un stockage **Blob** en accès **Private**, relié au projet.
-2. **Settings, Environment Variables** : ajouter `KAION_PASSWORD`, 12 caractères au moins, utilisé nulle part ailleurs.
-3. **Deployments** : redéployer la dernière version, puis se connecter par le lien « Owner ».
+1. In Vercel, project page, **Storage**: create a **Blob** store with **Private** access, linked to the project.
+2. **Environment Variables**: add `KAION_PASSWORD`, at least 12 characters, used nowhere else.
+3. **Deployments**: redeploy the latest version, then sign in through the "Owner" link.
 
-Ne jamais donner à un secret un nom qui commence par `VITE_` : Vite copie ces valeurs dans le code envoyé à tous les visiteurs.
+> Never give a secret a name that starts with `VITE_`: Vite copies those values into the code sent to every visitor.
 
-## Comment c'est fait
+---
 
-React et Vite pour le site, fonctions Vercel et Vercel Blob pour le reste.
+## Repository structure
 
-| Dossier | Rôle |
-|---|---|
-| `src/features/public` | accueil des visiteurs, page d'une chanson |
-| `src/features/owner` | connexion, réglages |
-| `src/features/library` | bibliothèque, playlists, fiches |
-| `src/features/lyrics` | suivi, calage et traduction des paroles |
-| `src/features/import` | fichiers, liens, archives, YouTube |
-| `src/features/player` | moteur de lecture, fleur |
-| `src/features/sync` | accord entre l'appareil et le catalogue en ligne : les fiches partent d'abord, puis les fichiers un par un ; un échec n'arrête pas les autres |
-| `api`, `server` | accès, catalogue, fichiers, traduction |
+```
+kaion/
+├── api/                 # server functions: session, catalogue, media, upload, storage,
+│                        #   importer, translate, romaji
+├── server/              # shared by the functions: owner, catalogue, links, Japanese
+├── src/
+│   ├── app/             # shell, routes, styles
+│   ├── features/
+│   │   ├── public/      # visitor's rooms, song page, small flowers
+│   │   ├── owner/       # sign-in, settings
+│   │   ├── library/     # songs, playlists, publishing
+│   │   ├── lyrics/      # following, placing, translation, romaji
+│   │   ├── import/      # files, links, Internet Archive, YouTube, sound analysis
+│   │   ├── player/      # playback engine, flower, vibration
+│   │   └── sync/        # agreement between the device and the catalogue
+│   └── shared/          # languages, icons, dialogs, local database
+├── public/              # app icons, fonts, offline support (sw.js)
+├── tests/               # 15 tests of the rules that must never break
+└── docs/
+    ├── rapport.md       # full project report (French)
+    └── images/          # images of this README
+```
 
-Le serveur vérifie chaque modification : masquer un bouton ne protège rien. Le catalogue tient dans un fichier privé, `catalogue.json`, avec une copie de secours par jour de la semaine (`secours/`). Un morceau retiré du site cesse d'être servi en 20 secondes environ ; un lien d'écoute déjà ouvert peut durer jusqu'à 6 heures.
+---
 
-## Limites connues
+## Known limits
 
-- Offre gratuite de Vercel : 1 Go de fichiers et 10 Go d'écoute par mois.
-- Stockage Vercel gratuit : 1 Go et 2 000 envois par mois. Au-delà, Vercel ferme l'accès 30 jours. Kaion s'arrête à 950 Mo, ne renvoie jamais deux fois le même fichier et jette les doublons.
-- Une musique ajoutée part dès que l'appareil est connecté et que la page reste ouverte. Le bandeau en haut de page dit ce qui manque.
-- YouTube : internet obligatoire, vidéo visible pendant l'écoute, publicités possibles.
-- La traduction automatique gratuite (MyMemory) a une limite par jour. Une chanson déjà traduite n'y touche plus.
+- **Free storage:** 1 GB, 10 GB of listening and 2,000 uploads per month. Beyond that, Vercel closes the storage for 30 days, so Kaion stops accepting audio at 950 MB. That is about 190 songs of 5 MB.
+- **Sending needs an open page.** A song leaves the device only while Kaion is open. A banner says what is still waiting.
+- **YouTube** needs internet, keeps its video visible and may show ads. Some videos refuse to play outside YouTube.
+- **Automatic romaji** misreads invented names, and automatic translation misses nuances. Both can be corrected by hand.
+- **Free translation** (MyMemory) has a daily limit. A song already translated no longer uses it.
 
-Polices IM Fell et Gelasio, sous licence OFL (`public/polices`).
+---
+
+## Roadmap
+
+- Install and test on an Android phone, day after day.
+- Correct the romaji and translations of the published songs by hand.
+- Place the lyrics of each song on the voice.
+- Fill the two rooms.
+
+The full story, with the problems met and how they were solved, is in the [project report](docs/rapport.md) (in French).
+
+---
+
+## Author
+
+**Keogo**: songs, direction and choices. [Portfolio](https://keogo811.github.io/portfolio/)
+
+The December 2026 rebuild was developed with Claude, an AI assistant by Anthropic.
+
+Fonts: IM Fell and Gelasio, SIL Open Font License (`public/polices`). Japanese dictionary: [kuromoji.js](https://github.com/takuyaa/kuromoji.js). The code is public; the songs, lyrics and covers remain their authors' property.
